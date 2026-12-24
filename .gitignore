@@ -12,6 +12,7 @@
 !/auth.js
 !/drive.js
 !/sheet.js
+!/today.js
 !/backup.js
 !/roadmap.js
 !/month.js

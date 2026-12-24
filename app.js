@@ -18,6 +18,7 @@ import { renderSitemap } from './sitemap.js';
 import { renderDaycare } from './daycare-view.js';
 import { renderKo, koSummary, koPlanBar, koWeekCard } from './hangul-view.js';
 import { initKo } from './hangul-ui.js';
+import { todayPlan, toggleToday, renderToday, renderMore } from './today.js';
 // 주소에 ?demo 가 있으면 메모리 전용 더미 저장소(store-demo.js). 호출부는 같다.
 const demo = new URLSearchParams(location.search).has('demo');
 const store = await import(demo ? './store-demo.js' : './store.js');
@@ -33,6 +34,15 @@ const math = data.math; // 수학 커리큘럼(data/math.js). 없으면 수학 �
 const art = data.art; // 미술(data/art.js). 없으면 미술 화면이 열리지 않는다
 const hangul = data.hangul; // 한글 연계표(data/hangul.js). 없으면 한글 화면이 열리지 않는다
 
+// 새 위 탭(오늘, 계획, 교육, 건강, 더보기). 지금은 ?demo에서만 켠다
+const nav2 = demo;
+if (nav2) {
+  document.getElementById('tabs').innerHTML = [['today', '오늘'], ['plan', '계획'], ['edu', '교육'], ['health', '건강'], ['more', '더보기']].map(([k, l]) => `<button type="button" data-tab="${k}">${l}</button>`).join('');
+  document.querySelector('.topbar h1 a').hash = 'today';
+}
+// 그 화면이 어느 탭에 드는가
+const navOf = v => ['today', 'plan', 'health'].includes(v) ? v : ['edu', 'en', 'words', 'goals', 'math', 'ko', 'art', 'pe'].includes(v) || programs[v] ? 'edu' : 'more';
+
 const today = new Date();
 const todayStr = ymd(today.getFullYear(), today.getMonth(), today.getDate());
 // 화면은 주소의 # 뒤로 구분한다. 없거나 모르는 값이면 계획. 뒤로 가기와 새로고침이 통한다.
@@ -40,10 +50,10 @@ const todayStr = ymd(today.getFullYear(), today.getMonth(), today.getDate());
 const TABS = ['plan', 'library', 'notes'];
 const SUBS = ['activity', 'edu', 'en', 'kakao', 'egg', 'littlebee', 'sight', 'laugh', 'words', 'goals', 'math', 'ko', 'art', 'pe', 'ballet', 'tnt', 'kingkong', 'yugong', 'ttolmangi', 'glendoman', 'health', 'trip', 'daycare', 'sitemap']; // 계획 > 교육(edu) > 영어(en) > 프로그램 상세(kakao, egg, littlebee), 단어장(words), 목표(goals). 교육 > 체육(pe) > 발레(ballet)
 const SUB_CLS = { activity: 'activity', edu: 'edu', en: 's-en', kakao: 'p-kakao', egg: 'p-egg', littlebee: 'p-littlebee', sight: 'p-sight', laugh: 'p-laugh', words: 's-en', goals: 's-en', math: 's-math', ko: 's-ko', art: 's-art', pe: 's-pe', ballet: 'p-ballet', tnt: 'p-tnt', kingkong: 'p-kingkong', yugong: 'p-yugong', ttolmangi: 'p-ttolmangi', glendoman: 'p-glendoman', health: 'health', trip: 'activity', daycare: 'daycare', sitemap: '' };
-const viewFromHash = () => { const v = location.hash.slice(1).split('/')[0]; return TABS.includes(v) || v === 'activity' || v === 'trip' || v === 'daycare' || v === 'health' || v === 'edu' || v === 'en' || v === 'words' || v === 'sitemap' || (v === 'goals' && goals) || (v === 'math' && math) || (v === 'ko' && hangul) || (v === 'art' && art) || (v === 'pe' && Object.values(programs).some(p => p.subj === 'pe')) || (SUBS.includes(v) && programs[v]) ? v : 'plan'; };
+const viewFromHash = () => { const v = location.hash.slice(1).split('/')[0]; return TABS.includes(v) || (nav2 && (v === 'today' || v === 'more')) || v === 'activity' || v === 'trip' || v === 'daycare' || v === 'health' || v === 'edu' || v === 'en' || v === 'words' || v === 'sitemap' || (v === 'goals' && goals) || (v === 'math' && math) || (v === 'ko' && hangul) || (v === 'art' && art) || (v === 'pe' && Object.values(programs).some(p => p.subj === 'pe')) || (SUBS.includes(v) && programs[v]) ? v : nav2 ? 'today' : 'plan'; };
 const tabOf = view => SUBS.includes(view) ? 'plan' : view;
 // 브라우저 탭 제목: 지금 화면 이름 - 하이스쿨. 프로그램 상세는 프로그램 이름. ?demo는 앞에 [데모].
-const PAGE = { plan: '계획', library: '교육자료', notes: '메모', activity: '체험', trip: '여행', daycare: '어린이집', edu: '교육', en: '영어', words: '단어장', goals: '영어 루틴', math: '수학', ko: '한글', art: '미술', pe: '체육', health: '건강', sitemap: '사이트맵' };
+const PAGE = { today: '오늘', more: '더보기', plan: '계획', library: '교육자료', notes: '메모', activity: '체험', trip: '여행', daycare: '어린이집', edu: '교육', en: '영어', words: '단어장', goals: '영어 루틴', math: '수학', ko: '한글', art: '미술', pe: '체육', health: '건강', sitemap: '사이트맵' };
 const state = { view: viewFromHash(), tab: tabOf(viewFromHash()), unit: null, progress: {}, year: today.getFullYear(), month: today.getMonth(), week: weekStart(todayStr), items: [], notes: [], settings: DEFAULT_SETTINGS }; // load() 실패해도 그려지도록 기본 설정
 const OWNER_LABEL = { mom: '엄마', dad: '아빠' };
 // 연간 표 줄 머리의 과목 아이콘(선 그림): 영어는 글자 A, 수학은 더하기와 빼기, 한글은 ㄱ
@@ -78,8 +88,8 @@ function render() {
   $('#child-label').textContent = birth ? `${name || '아이'} · ${ageLabel(ageMonths(birth, todayStr))}` : '설정';
   $('#child-av').textContent = (name || '').trim()[0] ?? ''; // 아바타: 이름 첫 글자. 이름이 없으면 비워서 숨긴다
   renderUserBtn();
-  $('#add-btn').textContent = state.tab === 'plan' ? '+ 추가' : '+ 메모';
-  for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.tab === state.tab);
+  $('#add-btn').textContent = state.tab === 'notes' ? '+ 메모' : '+ 추가';
+  for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.tab === (nav2 ? navOf(state.view) : state.tab));
   const book = bookView();
   document.title = `${demo ? '[데모] ' : ''}${book?.name ?? PAGE[state.view] ?? programs[state.view]?.name ?? ''} - 하이스쿨`;
   const sub = SUBS.includes(state.view) || !!book;
@@ -100,11 +110,14 @@ function render() {
       : state.view === 'pe' || programs[state.view]?.subj === 'pe' ? renderPe(programs, state.progress, todayStr, state.view === 'pe' ? null : state.view, state.cterm)
       : renderEn(programs, state.progress, state.unit, todayStr, state.view === 'en' ? null : state.view, goals, state.gperiod, state.eterm, state.slevel, state.cterm);
     $('#subbar').className = `utop ${SUB_CLS[state.view] ?? ''}`;
-    $('#subbar').innerHTML = v.bar + ($('#child-av').textContent ? `<button type="button" class="av uav" data-settings aria-label="설정">${esc($('#child-av').textContent)}</button>` : ''); // 폰에서만 보이는 아바타
+    const bar = nav2 ? v.bar.replace(/<a class="back" href="#plan">.*?<\/a>/, navOf(state.view) === 'more' ? '<a class="back" href="#more">‹ 더보기</a>' : '<span class="back"></span>') : v.bar; // 새 탭에서는 교육과 건강이 맨 위 화면이다
+    $('#subbar').innerHTML = bar + ($('#child-av').textContent ? `<button type="button" class="av uav" data-settings aria-label="설정">${esc($('#child-av').textContent)}</button>` : ''); // 폰에서만 보이는 아바타
     $('#main').innerHTML = v.html;
     return;
   }
-  $('#main').innerHTML = state.tab === 'plan' ? renderWeek() + renderPlanTabs() + renderPlanBody() : state.tab === 'library' ? renderLibrary(books(), gone(), state.progress.wish, state.progress.solved) : renderNotes();
+  if (state.view === 'today') { $('#main').innerHTML = renderToday(todayPlan({ programs, math, hangul, progress: state.progress, items: state.items.filter(i => activeCategories().some(c => c.key === i.category)) }, todayStr), todayStr, healthWeekCard(data.health, state.progress, state.settings.child, todayStr)); return; }
+  if (state.view === 'more') { $('#main').innerHTML = renderMore([['#activity', '체험', `다녀온 곳 ${activities().filter(i => i.done).length}`], ['#daycare', '어린이집', '행사와 부모 일정'], ['#library', '교육자료', `보유 도서 ${books().filter(b => !gone()[b.key] && b.group !== 'game').length}`], ['#notes', '메모', `${state.notes.length}개`], ['#sitemap', '사이트맵', '모든 화면 한눈에']]); return; }
+  $('#main').innerHTML = state.tab === 'plan' ? (nav2 ? '' : renderWeek()) + renderPlanTabs() + renderPlanBody() : state.tab === 'library' ? renderLibrary(books(), gone(), state.progress.wish, state.progress.solved) : renderNotes();
 }
 
 // 위 막대의 내 구글 계정. 누르면 설정 창(로그인, 로그아웃)
@@ -321,6 +334,19 @@ $('#main').addEventListener('change', async e => {
   try { await store.saveProgress(toggleDone(state.progress, e.target.closest('.psec').id.slice(4), key, todayStr)); } catch (err) { console.error(err); alert('저장 실패'); }
   state.progress = await store.getProgress();
   render();
+});
+// 오늘 화면의 체크. 다시 그린 뒤 같은 체크에 포커스를 돌려준다
+$('#main').addEventListener('change', async e => {
+  const key = e.target.dataset.today;
+  if (!key) return;
+  try {
+    const item = key.startsWith('item|') && state.items.find(i => i.id === key.slice(5));
+    if (item) await store.saveItem({ ...item, done: e.target.checked, updatedAt: new Date().toISOString() });
+    else await store.saveProgress(toggleToday(await store.getProgress(), key, todayStr));
+  } catch (err) { console.error(err); alert('저장 실패'); }
+  await load();
+  render();
+  $(`[data-today="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 });
 // 단어장의 이해도. 다시 그린 뒤 누르던 자리에 포커스를 돌려준다(화살표 키로 이어서 고를 수 있게).
 $('#main').addEventListener('change', async e => {
@@ -540,12 +566,12 @@ $('#item-delete').addEventListener('click', async () => {
 });
 
 $('#add-btn').addEventListener('click', () => {
-  if (state.tab === 'plan') openItemDialog(null);
-  else openNoteDialog(null);
+  if (state.tab === 'notes') openNoteDialog(null);
+  else openItemDialog(null);
 });
 $('#main').addEventListener('click', e => {
   if (e.target.closest('.gck')) return; // 어린이집 부모 일정 줄의 참여 체크는 편집창을 열지 않는다
-  const bar = e.target.closest('.bar[data-id], .mev[data-id], .aed, .wcard[data-id], .dcrow[data-id]');
+  const bar = e.target.closest('.bar[data-id], .mev[data-id], .aed, .wcard[data-id], .dcrow[data-id], .tdi[data-id]');
   if (bar) return openItemDialog(state.items.find(i => i.id === bar.dataset.id));
   const note = e.target.closest('.note');
   if (note) openNoteDialog(state.notes.find(n => n.id === note.dataset.id));
@@ -842,7 +868,7 @@ function renderDrive(s = drive?.status()) {
   link.parentElement.hidden = row.hidden || !s.on && !s.error;
   if (row.hidden) return;
   link.textContent = driveLabel(s);
-  row.innerHTML = `<span>${esc(driveLabel(s))}<small>앱 기록(일정, 진도, 구매, 성장, 아픈 기록)을 내 구글 드라이브의 "하이스쿨 백업" 폴더에 저장한다. 이 앱이 만든 파일만 본다</small>${s.on ? `<small class="use">앱 기록 <b>${s.size ? sizeLabel(s.size) : '-'}</b><br>책 목록과 커리큘럼 원본 ${s.src ? `<b>${s.srcSize ? sizeLabel(s.srcSize) : '-'}</b> (${localDay(new Date(s.src))}에 만든 묶음)` : '아직 저장 안 함'}${s.sheetId ? `<br><a href="https://docs.google.com/spreadsheets/d/${esc(s.sheetId)}" target="_blank" rel="noopener">구글 시트로 보기</a>` : ''}${s.total ? `<br>드라이브에 쌓인 전체 <b>${sizeLabel(s.total)}</b> (파일 ${s.files}개)` : ''}</small>` : ''}</span>${s.on ? '<button type="button" data-drive="now">지금 백업</button><button type="button" data-drive="off">끄기</button>' : '<button type="button" data-drive="now">켜기</button>'}`;
+  row.innerHTML = `<span>${esc(driveLabel(s))}<small>앱 기록(일정, 진도, 구매, 성장, 아픈 기록)을 내 구글 드라이브의 "하이스쿨 백업" 폴더에 저장한다. 이 앱이 만든 파일만 본다</small>${s.on ? `<small class="use">앱 기록 <b>${s.size ? sizeLabel(s.size) : '-'}</b><br>책 목록과 커리큘럼 원본 ${s.src ? `<b>${s.srcSize ? sizeLabel(s.srcSize) : '-'}</b> (${localDay(new Date(s.src))}에 만든 묶음)` : '아직 저장 안 함'}<br>구글 시트 백업본 ${s.sheetId ? `<a href="https://docs.google.com/spreadsheets/d/${esc(s.sheetId)}" target="_blank" rel="noopener">시트 열기 ↗</a>` : '아직 없음. "지금 백업"을 누르면 생긴다'}${s.total ? `<br>드라이브에 쌓인 전체 <b>${sizeLabel(s.total)}</b> (파일 ${s.files}개)` : ''}</small>` : ''}</span>${s.on ? '<button type="button" data-drive="now">지금 백업</button><button type="button" data-drive="off">끄기</button>' : '<button type="button" data-drive="now">켜기</button>'}`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-drive]');

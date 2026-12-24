@@ -20,8 +20,9 @@ export function renderDaycare(items, year, name, birthdays = [], child = '', tod
   const mine = items.filter(i => i.start <= `${year + 1}-02-29` && i.end >= `${year}-03-01`).sort((a, b) => a.start.localeCompare(b.start)); // 학년도와 겹치는 일정
   const parent = mine.filter(i => i.theme === 'parent'), events = mine.filter(i => i.theme !== 'parent');
   const bday = birthdays.length ? `<section class="hlist dcl" id="dc-bday"><h2>생일 <small>${birthdays.length}명</small></h2><table><tbody>${birthdays.map(([d, n]) => `<tr${child && n.includes(child) ? ' class="me"' : ''}><th scope="row">${+d.slice(0, 2)}/${+d.slice(3)}</th><td>${esc(n)}</td></tr>`).join('')}</tbody></table></section>` : '';
+  const period = `${year}.3~${year + 1}.2${name ? ` · ${esc(name)}` : ''}`; // PC는 화면 막대, 폰은 본문의 연도 옮기기에 보인다
   return {
-    bar: `<a class="back" href="#more">‹ 더보기</a><h1>어린이집</h1><small class="dcname">${year}.3~${year + 1}.2${name ? ` · ${esc(name)}` : ''}</small>`,
-    html: `<div class="year-nav ynav"><button type="button" data-ystep="-1" aria-label="이전 해">‹</button><span>${year}</span><button type="button" data-ystep="1" aria-label="다음 해">›</button></div><div class="dccols">${table('행사', 'dc-events', events, today)}${table('부모 일정', 'dc-parent', parent, today, true)}</div>` + bday, // 왼쪽 행사, 오른쪽 부모 일정
+    bar: `<a class="back" href="#more">‹ 더보기</a><h1>어린이집</h1><span class="desc">${period}</span>`,
+    html: `<div class="year-nav ynav"><button type="button" data-ystep="-1" aria-label="이전 해">‹</button><span>${period.replace(' · ', '<br>')}</span><button type="button" data-ystep="1" aria-label="다음 해">›</button></div><div class="dccols">${table('행사', 'dc-events', events, today)}${table('부모 일정', 'dc-parent', parent, today, true)}</div>` + bday, // 왼쪽 행사, 오른쪽 부모 일정
   };
 }

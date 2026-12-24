@@ -495,7 +495,7 @@ a.subj:hover { color: var(--c-fg); }
 
 /* ---------- 체험 화면 ---------- */
 /* 연도: PC는 위 막대, 폰은 본문 맨 위(.ynav) */
-.ynav { display: none; justify-content: center; margin-bottom: 8px; }
+.ynav { display: none; justify-content: center; margin-bottom: 8px; text-align: center; }
 @media screen and (max-width: 767px) { .ynav { display: flex; } }
 @media print, (min-width: 768px) { body.subview[data-view="activity"] .topbar .year-nav, body.subview[data-view="daycare"] .topbar .year-nav { display: flex; } }
 .utop .prog.activity { background: var(--c-bg); color: var(--c-fg); }
@@ -1272,7 +1272,6 @@ body[data-view="health"] main { --c-bg: var(--health-bg); --c-fg: var(--health-f
 .hlist.dcl tr.me { background: var(--daycare-bg); }
 .hlist.dcl td small { display: block; margin: 2px 0 0; color: var(--muted); }
 .hlist.dcl th { width: 110px; }
-.dcname { color: var(--muted); }
 .hlist td small { margin-left: 6px; font-size: 11px; color: var(--c-fg); }
 .hlist tr.src { color: var(--muted); }
 .hlist .chip { background: var(--chip); color: var(--muted); }

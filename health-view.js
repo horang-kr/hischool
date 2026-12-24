@@ -8,7 +8,7 @@ import { KINDS, WHERE, LINES, CHECK_GROUPS, STATUS, allGrowth, growthRows, veloc
 import { RECS, ageMonths, ageLabel } from './recommend.js';
 import { esc } from './edu-view.js';
 
-const crumb = (href, up, title, desc) => `<a class="back" href="${href}">‹ ${up}</a><h1>${esc(title)}</h1>${desc ? `<span class="desc">${esc(desc)}</span>` : ''}`;
+const crumb = (href, up, title, desc) => `${href ? `<a class="back" href="${href}">‹ ${up}</a>` : '<span class="back"></span>'}<h1>${esc(title)}</h1>${desc ? `<span class="desc">${esc(desc)}</span>` : ''}`;
 const dot = d => esc(d).replaceAll('-', '.');
 const signed = d => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d).toFixed(1)}`;
 const ago = (date, today) => { const d = daysBetween(date, today); return d === 0 ? '오늘' : d > 0 ? `${spanLabel(d)} 전` : ''; };
@@ -151,7 +151,7 @@ export function renderHealth(source, progress, child, standard, ui = {}, today =
   const rows = growthRows(allGrowth(source, progress.health), child, standard);
   const kind = KINDS.some(k => k[0] === ui.kind) ? ui.kind : 'height', range = ui.range === '2y' ? '2y' : 'all';
   const born = child.birth && child.birth <= today, hasStd = Object.keys(standard ?? {}).length > 0, last = rows.at(-1);
-  const bar = crumb('#plan', '계획', '건강', [child.name, born && ageLabel(ageMonths(child.birth, today))].filter(Boolean).join(' · '));
+  const bar = crumb('', '', '건강', [child.name, born && ageLabel(ageMonths(child.birth, today))].filter(Boolean).join(' · '));
   let html = nav('') + `<div class="mhd"><div><h2>성장 기록</h2><p>${last ? `마지막 ${dot(last.rec.date)}${ago(last.rec.date, today) && ` · ${ago(last.rec.date, today)}`}` : '키와 몸무게를 잴 때마다 한 줄씩 남깁니다'}</p></div><button type="button" data-hadd>+ 기록</button></div>`;
   if (!rows.length) html += '<p class="empty hempty">아직 기록이 없습니다. + 기록으로 오늘 잰 키와 몸무게를 적어 보세요.</p>';
   else html += `<div class="hcards">${KINDS.map(k => card(k, rows, today)).join('')}</div>`;

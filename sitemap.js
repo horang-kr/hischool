@@ -9,6 +9,7 @@ export function renderSitemap({ programs = {}, math, goals, hangul, art, books =
   const prog = k => programs[k] && [programs[k].name, `#${k}`];
   const games = books.filter(isGame), link = b => [[b.brand, b.name].filter(Boolean).join(' '), `#library/${b.key}`];
   const cards = [
+    ['오늘', '#today', '과목마다 다음 할 것'],
     ['계획', '#plan', '한 해의 계획표', [['연간', '#plan/year'], ['월간', '#plan/month'], ['주간', '#plan/week']]],
     ['건강', '#health', '성장 기록과 곡선', [['검진·접종', '#health/checks'], ['아픈 기록', '#health/sick'], ['시력·치아', '#health/care'], ['병원용 요약', '#health/summary']]],
     ['교육', '#edu', '과목 카드와 주 담당', [['영어', '#en'], math && ['수학', '#math'], hangul && ['한글', '#ko'], art && ['미술', '#art'], Object.values(programs).some(p => p.subj === 'pe') && ['체육', '#pe']]],
@@ -23,5 +24,5 @@ export function renderSitemap({ programs = {}, math, goals, hangul, art, books =
     ['교육자료', '#library', `보유 도서 ${books.length - games.length}권`, books.filter(b => !isGame(b)).map(link), true],
     ['보드게임', '#library/game', `보유 ${games.length}개`, games.map(link), true],
   ];
-  return { bar: `<a class="back" href="#plan">‹ 계획</a><h1>사이트맵</h1>`, html: `<section class="psec sitemap">${cards.filter(Boolean).map(card).join('')}</section>` };
+  return { bar: `<a class="back" href="#more">‹ 더보기</a><h1>사이트맵</h1>`, html: `<section class="psec sitemap">${cards.filter(Boolean).map(card).join('')}</section>` };
 }

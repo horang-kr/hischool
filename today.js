@@ -1,4 +1,4 @@
-// today.js — 오늘 화면(#today)과 더보기(#more). 지금은 ?demo에서만 열린다.
+// today.js — 오늘 화면(#today)과 더보기(#more).
 // 날짜표가 아니라 실제 진도를 따른다: 과목마다 아직 안 한 첫 것 하나. 오늘 한 과목의 다음 것은 "더 한다면"으로 내려간다.
 import { toggleDone, kakaoKey, kakaoStat, eggKey, beeKey, sightKey, sightBooks, termWeeks, classDay, CLASSES, BOOK_SERIES } from './edu.js';
 import { DAYS, doneKey, toggleDone as toggleMath, toggleRead } from './math.js';

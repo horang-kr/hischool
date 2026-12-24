@@ -121,23 +121,6 @@ main { padding: 20px 24px; }
 .foot { text-align: center; padding: 24px 16px 40px; }
 .foot a { color: var(--muted); font-size: 13px; }
 
-/* ---------- 이번 주 (계획 탭 맨 위 공지 카드, 체크 없음) ---------- */
-.week { margin-bottom: 20px; }
-.week h2 { margin: 0 0 12px; font: 700 20px var(--font); }
-.week h2 small { margin-left: 6px; font: 13px var(--font); color: var(--muted); }
-.wcards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.wcard { display: grid; justify-items: start; align-content: start; gap: 3px; min-width: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
-a.wcard, button.wcard { color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
-.wcard:hover { border-color: var(--accent); }
-.wcard b { max-width: 100%; font-size: 15px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.wcard small { font-size: 12px; color: var(--muted); }
-@media print, (min-width: 768px) { .wcards:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); } } /* 5장일 때 */
-@media screen and (max-width: 767px) {
-  .wcards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 220px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; scroll-padding-left: 14px; }
-  .wcard { scroll-snap-align: start; }
-  .wcard.next { border: 2px solid var(--accent); padding: 11px 13px; } /* 폰: 오늘 할 일 카드만 강조 */
-}
-
 /* ---------- 계획표 (공통) ---------- */
 .plan { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: clip; }
 .corner { grid-area: 1 / 1; background: var(--head); }
@@ -1439,9 +1422,8 @@ button.hckrow:hover { background: var(--chip); }
   .ko-bk { padding: 9px 0; }
 }
 
-/* ---- 계획 탭의 한글 (P1): 연간 표 막대 색은 .p-math와 같은 모양, 이번 주 카드가 6장(5장 + 건강 알림)일 때 ---- */
+/* ---- 계획 탭의 한글 (P1): 연간 표 막대 색은 .p-math와 같은 모양 ---- */
 .p-ko { --c-bg: var(--ko-bg); --c-fg: var(--ko-fg); --c-dot: var(--ko-dot); --c-solid: var(--ko-dot); --c-on: #fff; --c-tint: var(--ko-tint); --c-bar: #fff; } /* 연간 표의 한글 막대 */
-@media print, (min-width: 768px) { .wcards:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 /* 부모 가이드(사이트워드 상세 위) */
 .pguide { margin-bottom: 24px; }

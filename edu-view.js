@@ -78,8 +78,8 @@ export function renderBook(b, info = {}, areas = [], gone = '', buy = {}, solved
 }
 
 // ---- 교육, 영어 (진도표로 내려가는 화면) ----
-// 화면 순서: 계획 > 교육 > 영어 > 프로그램 진도표. 위 막대의 "‹"는 한 칸 위로 간다.
-const crumb = (href, up, title, desc) => `<a class="back" href="${href}">‹ ${up}</a><h1>${title}</h1>${desc ? `<span class="desc">${esc(desc)}</span>` : ''}`;
+// 화면 순서: 교육 > 영어 > 프로그램 진도표. 위 막대의 "‹"는 한 칸 위로 간다. 교육은 위 탭이라 "‹"가 없다(href가 빈 값).
+const crumb = (href, up, title, desc) => `${href ? `<a class="back" href="${href}">‹ ${up}</a>` : '<span class="back"></span>'}<h1>${title}</h1>${desc ? `<span class="desc">${esc(desc)}</span>` : ''}`;
 
 // 교육 화면: 세부 과목 카드. 프로그램이 있는 과목은 안에 프로그램과 지금 진도. list = programList(), owners = { en: '엄마', ... }.
 // 영어가 아닌 과목은 extra[과목 키]에 같은 모양의 줄([{ key, name, status }])을 받는다(수학: math-view.js의 mathSummary). 줄이 있는 과목만 열린다.
@@ -90,7 +90,7 @@ export function renderEdu(list, owners, extra = {}) {
     const body = progs.length ? `<ul>${progs.map(p => `<li class="p-${p.key}${p.over ? ' over' : ''}"><i></i>${esc(p.name)}<b>${esc(p.status)}</b></li>`).join('')}</ul>` : '<p>프로그램 없음</p>';
     return progs.length ? `<a class="subj ${s.cls}" href="#${s.key}">${head}${body}</a>` : `<div class="subj off ${s.cls}">${head}${body}</div>`;
   }).join('');
-  return { bar: crumb('#plan', '계획', '교육'), html: `<div class="subjs">${html}</div>` };
+  return { bar: crumb('', '', '교육'), html: `<div class="subjs">${html}</div>` };
 }
 
 // 영어 화면: 프로그램 진도표를 위아래로 다 보인다(카카오 잉글리시, 잉글리시 에그, 회차 수업). 구역 id는 sec-<프로그램>.

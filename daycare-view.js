@@ -21,7 +21,7 @@ export function renderDaycare(items, year, name, birthdays = [], child = '', tod
   const parent = mine.filter(i => i.theme === 'parent'), events = mine.filter(i => i.theme !== 'parent');
   const bday = birthdays.length ? `<section class="hlist dcl" id="dc-bday"><h2>생일 <small>${birthdays.length}명</small></h2><table><tbody>${birthdays.map(([d, n]) => `<tr${child && n.includes(child) ? ' class="me"' : ''}><th scope="row">${+d.slice(0, 2)}/${+d.slice(3)}</th><td>${esc(n)}</td></tr>`).join('')}</tbody></table></section>` : '';
   return {
-    bar: `<a class="back" href="#plan">‹ 계획</a><h1>어린이집</h1><small class="dcname">${year}.3~${year + 1}.2${name ? ` · ${esc(name)}` : ''}</small>`,
+    bar: `<a class="back" href="#more">‹ 더보기</a><h1>어린이집</h1><small class="dcname">${year}.3~${year + 1}.2${name ? ` · ${esc(name)}` : ''}</small>`,
     html: `<div class="year-nav ynav"><button type="button" data-ystep="-1" aria-label="이전 해">‹</button><span>${year}</span><button type="button" data-ystep="1" aria-label="다음 해">›</button></div><div class="dccols">${table('행사', 'dc-events', events, today)}${table('부모 일정', 'dc-parent', parent, today, true)}</div>` + bday, // 왼쪽 행사, 오른쪽 부모 일정
   };
 }

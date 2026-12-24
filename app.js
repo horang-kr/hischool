@@ -2,13 +2,13 @@
 import { CATEGORIES, SUBJECTS, THEMES, DAYCARE_THEMES, packLanes, isDayItem, isMonthRange, parseDate, monthBounds, ymd } from './roadmap.js';
 import { TEACHERS, SOURCES, RECS, ageMonths, ageLabel, pickRecs } from './recommend.js';
 import { esc, renderLibrary, renderBook, renderEdu, renderEn, renderPe, renderArt, artSummary, renderGoals, renderWords, COVER_NONE } from './edu-view.js';
-import { toggleDone, setWord, planBars, programList, wordGroups, weekCards, ownWish, addGame, dropAdded } from './edu.js';
+import { toggleDone, setWord, planBars, programList, wordGroups, ownWish, addGame, dropAdded } from './edu.js';
 import { renderActivities, renderTrips, activityYear, placeOf, dayLabel } from './activity.js';
 import { renderMonth, renderWeekView, weekStart, shiftDay } from './month.js';
 import { CLIENT_ID, getUser, showLoginButton, logout } from './auth.js';
 import { initDrive, driveLabel, localDay, sizeLabel } from './drive.js';
 import { recordTables } from './sheet.js';
-import { renderMath, mathSummary, mathWeekCard, mathPlanBar, mathWeekEvents } from './math-view.js';
+import { renderMath, mathSummary, mathPlanBar, mathWeekEvents } from './math-view.js';
 import { initMath } from './math-ui.js';
 import { parseBackup, backupSummary, restore } from './backup.js';
 import { renderHealth, healthWeekCard } from './health-view.js';
@@ -16,7 +16,7 @@ import { initHealth } from './health-ui.js';
 import { STANDARD } from './growth-standard.js';
 import { renderSitemap } from './sitemap.js';
 import { renderDaycare } from './daycare-view.js';
-import { renderKo, koSummary, koPlanBar, koWeekCard } from './hangul-view.js';
+import { renderKo, koSummary, koPlanBar } from './hangul-view.js';
 import { initKo } from './hangul-ui.js';
 import { todayPlan, toggleToday, renderToday, renderMore } from './today.js';
 // 주소에 ?demo 가 있으면 메모리 전용 더미 저장소(store-demo.js). 호출부는 같다.
@@ -34,23 +34,17 @@ const math = data.math; // 수학 커리큘럼(data/math.js). 없으면 수학 �
 const art = data.art; // 미술(data/art.js). 없으면 미술 화면이 열리지 않는다
 const hangul = data.hangul; // 한글 연계표(data/hangul.js). 없으면 한글 화면이 열리지 않는다
 
-// 새 위 탭(오늘, 계획, 교육, 건강, 더보기). 지금은 ?demo에서만 켠다
-const nav2 = demo;
-if (nav2) {
-  document.getElementById('tabs').innerHTML = [['today', '오늘'], ['plan', '계획'], ['edu', '교육'], ['health', '건강'], ['more', '더보기']].map(([k, l]) => `<button type="button" data-tab="${k}">${l}</button>`).join('');
-  document.querySelector('.topbar h1 a').hash = 'today';
-}
 // 그 화면이 어느 탭에 드는가
 const navOf = v => ['today', 'plan', 'health'].includes(v) ? v : ['edu', 'en', 'words', 'goals', 'math', 'ko', 'art', 'pe'].includes(v) || programs[v] ? 'edu' : 'more';
 
 const today = new Date();
 const todayStr = ymd(today.getFullYear(), today.getMonth(), today.getDate());
-// 화면은 주소의 # 뒤로 구분한다. 없거나 모르는 값이면 계획. 뒤로 가기와 새로고침이 통한다.
-// 탭 3개와 프로그램 진도표(SUBS). 진도표는 교육자료 탭에 딸린 화면이고, 자료가 있을 때만 열린다.
-const TABS = ['plan', 'library', 'notes'];
+// 화면은 주소의 # 뒤로 구분한다. 없거나 모르는 값이면 오늘. 뒤로 가기와 새로고침이 통한다.
+// 막대 없는 화면(TABS)과 화면 막대가 붙는 화면(SUBS). 프로그램 진도표는 자료가 있을 때만 열린다. 위 탭은 navOf가 정한다.
+const TABS = ['today', 'plan', 'more', 'library', 'notes'];
 const SUBS = ['activity', 'edu', 'en', 'kakao', 'egg', 'littlebee', 'sight', 'laugh', 'words', 'goals', 'math', 'ko', 'art', 'pe', 'ballet', 'tnt', 'kingkong', 'yugong', 'ttolmangi', 'glendoman', 'health', 'trip', 'daycare', 'sitemap']; // 계획 > 교육(edu) > 영어(en) > 프로그램 상세(kakao, egg, littlebee), 단어장(words), 목표(goals). 교육 > 체육(pe) > 발레(ballet)
 const SUB_CLS = { activity: 'activity', edu: 'edu', en: 's-en', kakao: 'p-kakao', egg: 'p-egg', littlebee: 'p-littlebee', sight: 'p-sight', laugh: 'p-laugh', words: 's-en', goals: 's-en', math: 's-math', ko: 's-ko', art: 's-art', pe: 's-pe', ballet: 'p-ballet', tnt: 'p-tnt', kingkong: 'p-kingkong', yugong: 'p-yugong', ttolmangi: 'p-ttolmangi', glendoman: 'p-glendoman', health: 'health', trip: 'activity', daycare: 'daycare', sitemap: '' };
-const viewFromHash = () => { const v = location.hash.slice(1).split('/')[0]; return TABS.includes(v) || (nav2 && (v === 'today' || v === 'more')) || v === 'activity' || v === 'trip' || v === 'daycare' || v === 'health' || v === 'edu' || v === 'en' || v === 'words' || v === 'sitemap' || (v === 'goals' && goals) || (v === 'math' && math) || (v === 'ko' && hangul) || (v === 'art' && art) || (v === 'pe' && Object.values(programs).some(p => p.subj === 'pe')) || (SUBS.includes(v) && programs[v]) ? v : nav2 ? 'today' : 'plan'; };
+const viewFromHash = () => { const v = location.hash.slice(1).split('/')[0]; return TABS.includes(v) || v === 'activity' || v === 'trip' || v === 'daycare' || v === 'health' || v === 'edu' || v === 'en' || v === 'words' || v === 'sitemap' || (v === 'goals' && goals) || (v === 'math' && math) || (v === 'ko' && hangul) || (v === 'art' && art) || (v === 'pe' && Object.values(programs).some(p => p.subj === 'pe')) || (SUBS.includes(v) && programs[v]) ? v : 'today'; };
 const tabOf = view => SUBS.includes(view) ? 'plan' : view;
 // 브라우저 탭 제목: 지금 화면 이름 - 하이스쿨. 프로그램 상세는 프로그램 이름. ?demo는 앞에 [데모].
 const PAGE = { today: '오늘', more: '더보기', plan: '계획', library: '교육자료', notes: '메모', activity: '체험', trip: '여행', daycare: '어린이집', edu: '교육', en: '영어', words: '단어장', goals: '영어 루틴', math: '수학', ko: '한글', art: '미술', pe: '체육', health: '건강', sitemap: '사이트맵' };
@@ -89,7 +83,7 @@ function render() {
   $('#child-av').textContent = (name || '').trim()[0] ?? ''; // 아바타: 이름 첫 글자. 이름이 없으면 비워서 숨긴다
   renderUserBtn();
   $('#add-btn').textContent = state.tab === 'notes' ? '+ 메모' : '+ 추가';
-  for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.tab === (nav2 ? navOf(state.view) : state.tab));
+  for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.tab === navOf(state.view));
   const book = bookView();
   document.title = `${demo ? '[데모] ' : ''}${book?.name ?? PAGE[state.view] ?? programs[state.view]?.name ?? ''} - 하이스쿨`;
   const sub = SUBS.includes(state.view) || !!book;
@@ -110,14 +104,13 @@ function render() {
       : state.view === 'pe' || programs[state.view]?.subj === 'pe' ? renderPe(programs, state.progress, todayStr, state.view === 'pe' ? null : state.view, state.cterm)
       : renderEn(programs, state.progress, state.unit, todayStr, state.view === 'en' ? null : state.view, goals, state.gperiod, state.eterm, state.slevel, state.cterm);
     $('#subbar').className = `utop ${SUB_CLS[state.view] ?? ''}`;
-    const bar = nav2 ? v.bar.replace(/<a class="back" href="#plan">.*?<\/a>/, navOf(state.view) === 'more' ? '<a class="back" href="#more">‹ 더보기</a>' : '<span class="back"></span>') : v.bar; // 새 탭에서는 교육과 건강이 맨 위 화면이다
-    $('#subbar').innerHTML = bar + ($('#child-av').textContent ? `<button type="button" class="av uav" data-settings aria-label="설정">${esc($('#child-av').textContent)}</button>` : ''); // 폰에서만 보이는 아바타
+    $('#subbar').innerHTML = v.bar + ($('#child-av').textContent ? `<button type="button" class="av uav" data-settings aria-label="설정">${esc($('#child-av').textContent)}</button>` : ''); // 폰에서만 보이는 아바타
     $('#main').innerHTML = v.html;
     return;
   }
   if (state.view === 'today') { $('#main').innerHTML = renderToday(todayPlan({ programs, math, hangul, progress: state.progress, items: state.items.filter(i => activeCategories().some(c => c.key === i.category)) }, todayStr), todayStr, healthWeekCard(data.health, state.progress, state.settings.child, todayStr)); return; }
   if (state.view === 'more') { $('#main').innerHTML = renderMore([['#activity', '체험', `다녀온 곳 ${activities().filter(i => i.done).length}`], ['#daycare', '어린이집', '행사와 부모 일정'], ['#library', '교육자료', `보유 도서 ${books().filter(b => !gone()[b.key] && b.group !== 'game').length}`], ['#notes', '메모', `${state.notes.length}개`], ['#sitemap', '사이트맵', '모든 화면 한눈에']]); return; }
-  $('#main').innerHTML = state.tab === 'plan' ? (nav2 ? '' : renderWeek()) + renderPlanTabs() + renderPlanBody() : state.tab === 'library' ? renderLibrary(books(), gone(), state.progress.wish, state.progress.solved) : renderNotes();
+  $('#main').innerHTML = state.tab === 'plan' ? renderPlanTabs() + renderPlanBody() : state.tab === 'library' ? renderLibrary(books(), gone(), state.progress.wish, state.progress.solved) : renderNotes();
 }
 
 // 위 막대의 내 구글 계정. 누르면 설정 창(로그인, 로그아웃)
@@ -135,26 +128,6 @@ const activities = () => state.items.filter(i => i.category === 'activity');
 const fitYear = () => { if (state.view === 'activity') state.year = activityYear(activities(), state.year); };
 
 // ---- 이번 주 ----
-// 계획표 위 공지 카드(최대 5장, 건강 알림이 있으면 6장). 누르면 그 화면으로 간다(하루 항목은 편집 창). 체크는 할 수 없다(진도 체크는 진도표에서만). 진도 카드(weekCards) + 14일 안의 하루 항목. 없으면 구역을 숨긴다.
-function renderWeek() {
-  const DAY = 86400000, t0 = Date.parse(todayStr), until = new Date(t0 + 14 * DAY).toISOString().slice(0, 10);
-  const days = state.items.filter(i => isDayItem(i) && !i.done && i.start >= todayStr && i.start <= until).sort((a, b) => a.start.localeCompare(b.start)).map(i => {
-    const c = CATEGORIES.find(c => c.key === i.category), owner = OWNER_LABEL[state.settings.owners[i.category]], d = parseDate(i.start), n = Math.round((Date.parse(i.start) - t0) / DAY);
-    const th = SUB_THEMES[i.category]?.find(t => t.key === i.theme); // 분류 깊이: 어린이집 › 부모, 체험 › 놀이
-    return { prog: '', cls: i.category, id: i.id, tag: [c && (th ? `${c.label} › ${th.label}` : c.label), owner].filter(Boolean).join(' · '), title: i.title, sub: `${d.m + 1}월 ${d.d}일 · ${n ? `${n}일 남음` : '오늘'}` };
-  });
-  const cards = [...weekCards(programs, state.progress, todayStr), ...mathWeekCard(math, state.progress, todayStr, OWNER_LABEL[state.settings.owners.math]), ...koWeekCard(hangul, state.progress, todayStr, OWNER_LABEL[state.settings.owners.ko]), ...days].slice(0, 5); // 한글이 겨울 주(카카오, 에그, 회차 수업, 수학)에도 들도록 5장
-  // 건강 알림은 드물게 뜨고 놓치면 안 되어서 5장 뒤에 한 장 더 붙인다(검진 받을 때, 키·몸무게 잴 때)
-  if (activeCategories().some(c => c.key === 'health')) cards.push(...healthWeekCard(data.health, state.progress, state.settings.child, todayStr, OWNER_LABEL[state.settings.owners.health]));
-  if (!cards.length) return '';
-  const date = `${today.getMonth() + 1}월 ${today.getDate()}일 ${'일월화수목금토'[today.getDay()]}요일`;
-  return `<section class="week"><h2>이번 주 <small>${date}</small></h2><div class="wcards">${cards.map(c => {
-    const cls = `wcard ${c.prog ? `p-${c.prog}` : c.cls}${c.next ? ' next' : ''}`, body = `<span class="chip pg">${esc(c.tag)}</span><b>${esc(c.title)}</b><small>${esc(c.sub)}</small>`;
-    const href = c.href ?? (c.prog ? `#${c.prog}` : { 's-math': '#math', 's-ko': '#ko' }[c.cls]);
-    return href ? `<a class="${cls}" href="${href}">${body}</a>` : `<button type="button" class="${cls}" data-id="${esc(c.id)}">${body}</button>`;
-  }).join('')}</div></section>`;
-}
-
 // ---- 연간, 월간, 주간 ----
 // 주소 #plan/year는 연간, #plan/month는 월간, #plan/week는 주간. #plan만 있으면 설정의 첫 화면(planView, 없으면 연간). 연간과 다른 화면은 ''
 const planView = () => {
@@ -571,7 +544,7 @@ $('#add-btn').addEventListener('click', () => {
 });
 $('#main').addEventListener('click', e => {
   if (e.target.closest('.gck')) return; // 어린이집 부모 일정 줄의 참여 체크는 편집창을 열지 않는다
-  const bar = e.target.closest('.bar[data-id], .mev[data-id], .aed, .wcard[data-id], .dcrow[data-id], .tdi[data-id]');
+  const bar = e.target.closest('.bar[data-id], .mev[data-id], .aed, .dcrow[data-id], .tdi[data-id]');
   if (bar) return openItemDialog(state.items.find(i => i.id === bar.dataset.id));
   const note = e.target.closest('.note');
   if (note) openNoteDialog(state.notes.find(n => n.id === note.dataset.id));

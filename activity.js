@@ -93,7 +93,7 @@ export function renderActivities(items, year, theme, seasonOf, today) {
   const nav = `<nav class="units">${btn('', '전체', all.length)}${THEMES.map(t => [t, all.filter(a => a.item.theme === t.key).length]).filter(([, n]) => n).map(([t, n]) => t.key === 'trip' ? `<a class="t-trip" href="#trip">여행 ›<small>${n}</small></a>` : btn(t.key, t.label, n)).join('')}<button type="button" class="aadd">+ 체험 추가</button></nav>`;
   const body = groups.map(({ s: [key, name, icon], list }) => `<h2 class="asn ${key}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${name}<small>${span(list)}</small></h2><div class="acts">${list.map(a => card(a, next)).join('')}</div>`).join('');
   return {
-    bar: `<a class="back" href="#plan">‹ 계획</a><h1>체험</h1><div class="prog activity"><span>다녀온 곳 ${done}/${all.length}</span><div class="pbar"><i style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></i></div></div>`,
+    bar: `<a class="back" href="#more">‹ 더보기</a><h1>체험</h1><div class="prog activity"><span>다녀온 곳 ${done}/${all.length}</span><div class="pbar"><i style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></i></div></div>`,
     // 연도: PC는 위 막대의 것을 쓰고, 위 막대가 없는 폰은 여기 것을 쓴다
     html: `<div class="year-nav ynav"><button type="button" data-ystep="-1" aria-label="이전 해">‹</button><span>${year}</span><button type="button" data-ystep="1" aria-label="다음 해">›</button></div>` + nav + (body || `<p class="empty">${year}년 체험 없음</p>`),
   };

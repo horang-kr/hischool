@@ -108,7 +108,7 @@ function render() {
     $('#main').innerHTML = v.html;
     return;
   }
-  if (state.view === 'today') { $('#main').innerHTML = renderToday(todayPlan({ programs, math, hangul, books: books(), progress: state.progress, items: state.items.filter(i => activeCategories().some(c => c.key === i.category)) }, todayStr), todayStr, healthWeekCard(data.health, state.progress, state.settings.child, todayStr)); return; }
+  if (state.view === 'today') { $('#main').innerHTML = renderToday(todayPlan({ programs, math, hangul, books: books(), keep: lateChecked, progress: state.progress, items: state.items.filter(i => activeCategories().some(c => c.key === i.category)) }, todayStr), todayStr, healthWeekCard(data.health, state.progress, state.settings.child, todayStr)); return; }
   if (state.view === 'more') { $('#main').innerHTML = renderMore([['#activity', '체험', `다녀온 곳 ${activities().filter(i => i.done).length}`], ['#daycare', '어린이집', '행사와 부모 일정'], ['#library', '교육자료', `보유 도서 ${books().filter(b => !gone()[b.key] && b.group !== 'game').length}`], ['#notes', '메모', `${state.notes.length}개`], ['#sitemap', '사이트맵', '모든 화면 한눈에']]); return; }
   $('#main').innerHTML = state.tab === 'plan' ? renderPlanTabs() + renderPlanBody() : state.tab === 'library' ? renderLibrary(books(), gone(), state.progress.wish, state.progress.solved) : renderNotes();
 }
@@ -312,14 +312,16 @@ $('#main').addEventListener('change', async e => {
   state.progress = await store.getProgress();
   render();
 });
+const lateChecked = new Set(); // 오늘 화면에서 방금 체크한 지난 수업
 // 오늘 화면의 체크. 다시 그린 뒤 같은 체크에 포커스를 돌려준다
 $('#main').addEventListener('change', async e => {
-  const key = e.target.dataset.today;
+  const { today: key, at } = e.target.dataset; // at = 수업한 날
   if (!key) return;
+  if (at && at < todayStr) lateChecked.add(key);
   try {
     const item = key.startsWith('item|') && state.items.find(i => i.id === key.slice(5));
     if (item) await store.saveItem({ ...item, done: e.target.checked, updatedAt: new Date().toISOString() });
-    else await store.saveProgress(toggleToday(await store.getProgress(), key, todayStr));
+    else await store.saveProgress(toggleToday(await store.getProgress(), key, at ?? todayStr));
   } catch (err) { console.error(err); alert('저장 실패'); }
   await load();
   render();

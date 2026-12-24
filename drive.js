@@ -1,0 +1,152 @@
+// drive.js — 앱 기록을 구글 드라이브에 저절로 백업한다. 파일은 "JSON 내보내기"와 같은 모양이라 "불러오기"로 되돌린다.
+// 권한은 drive.file: 이 앱이 만든 파일만 본다. 폴더 "하이스쿨 백업"에 날짜와 기기마다 파일 하나(hi-backup-날짜-기기.json).
+// 책 목록과 커리큘럼 원본은 tools/backup-data.py가 만든 data/backup.zip을 hi-data-날짜.zip으로 올린다(다시 만든 때만).
+// 기기 이름(id)이 다르면 파일도 다르다: 다른 브라우저나 기록을 지운 브라우저가 좋은 백업을 덮지 못한다.
+import { CLIENT_ID, getUser, loadScript } from './auth.js';
+
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
+const FOLDER = '하이스쿨 백업', SOURCE = 'data/backup.zip', KEY = 'hi.drive', TOKEN = 'hi.drive.token';
+
+const readJson = (box, key) => { try { return JSON.parse(box.getItem(key)); } catch { return null; } };
+// { on, id: 기기 이름, at: 마지막 백업 시각, hash: 그때 기록의 지문, src: 올린 원본 묶음이 만들어진 시각, size와 srcSize: 그 크기(바이트), files와 total: 폴더의 파일 수와 크기 }
+export const driveState = () => readJson(localStorage, KEY) ?? {};
+const setState = patch => localStorage.setItem(KEY, JSON.stringify({ ...driveState(), ...patch }));
+
+export const localDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const fileName = (day, id) => `hi-backup-${day}-${id}.json`;
+const sha = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+// ---- 드라이브 ----
+async function send(token, url, opt = {}) {
+  const res = await fetch(url, { ...opt, headers: { Authorization: `Bearer ${token}`, ...opt.headers } });
+  if (res.ok) return res;
+  const body = await res.text();
+  const err = new Error(/accessNotConfigured|SERVICE_DISABLED/.test(body) ? '구글 클라우드에서 Google Drive API를 켜야 한다' : `드라이브 응답 ${res.status}`);
+  err.status = res.status;
+  console.error(body);
+  throw err;
+}
+const call = async (...a) => (await send(...a)).json();
+const find = async (token, q) => (await call(token, `${API}?${new URLSearchParams({ q: `${q} and trashed = false`, fields: 'files(id)', orderBy: 'createdTime' })}`)).files[0]?.id;
+const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+// 그날 파일이 있으면 내용을 바꾸고 없으면 만든다. 올라간 크기가 다르면 실패로 본다.
+// 5MB가 넘으면 한 번에 올리는 길을 못 쓴다(구글 문서). 올릴 주소를 먼저 받아 거기에 보낸다.
+export async function upload(token, name, body, type = 'application/json') {
+  const { size } = new Blob([body]);
+  const folder = await find(token, `name = '${FOLDER}' and mimeType = 'application/vnd.google-apps.folder'`)
+    ?? (await call(token, `${API}?fields=id`, post({ name: FOLDER, mimeType: 'application/vnd.google-apps.folder' }))).id;
+  const id = await find(token, `name = '${name}' and '${folder}' in parents`)
+    ?? (await call(token, `${API}?fields=id`, post({ name, parents: [folder], mimeType: type }))).id;
+  let url = `${UP}/${id}?uploadType=media&fields=id,size`, method = 'PATCH';
+  if (size > 5e6) {
+    const res = await send(token, `${UP}/${id}?uploadType=resumable&fields=id,size`, { method, headers: { 'Content-Type': 'application/json', 'X-Upload-Content-Type': type }, body: '{}' });
+    const to = res.headers.get('Location');
+    if (to) { url = to; method = 'PUT'; } // 브라우저가 주소를 못 읽으면 한 번에 올려 본다. 덜 올라가면 아래 크기 검사가 잡는다
+  }
+  const done = await call(token, url, { method, headers: { 'Content-Type': type }, body });
+  if (Number(done.size) !== size) throw new Error('올라간 크기가 다르다');
+  return { size, folder };
+}
+
+// 백업 폴더에 쌓인 파일 수와 크기. ponytail: 1000개까지만 센다(하루 두 개씩 1년 넘게). 넘으면 nextPageToken으로 이어 읽는다
+async function folderUse(token, folder) {
+  const { files } = await call(token, `${API}?${new URLSearchParams({ q: `'${folder}' in parents and trashed = false`, fields: 'files(size)', pageSize: 1000 })}`);
+  return { files: files.length, total: files.reduce((n, f) => n + Number(f.size ?? 0), 0) };
+}
+export const sizeLabel = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
+
+// ---- 허용(토큰) ---- 약 1시간 간다. 새로 받을 때 구글 창이 잠깐 열려서 사용자가 누른 순간에만 부른다.
+const savedToken = () => { const t = readJson(sessionStorage, TOKEN); return t && t.until > Date.now() ? t.token : null; };
+const dropToken = () => sessionStorage.removeItem(TOKEN);
+function askToken() {
+  return new Promise((resolve, reject) => {
+    if (!window.google?.accounts?.oauth2) return reject(new Error('구글에 연결하지 못했다'));
+    google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: SCOPE, prompt: '', login_hint: getUser()?.email,
+      callback: r => {
+        if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return reject(new Error('드라이브 권한을 허용하지 않았다'));
+        sessionStorage.setItem(TOKEN, JSON.stringify({ token: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000 }));
+        resolve(r.access_token);
+      },
+      error_callback: e => reject(new Error(e.type === 'popup_failed_to_open' ? '구글 창이 막혔다. 팝업을 허용한다' : '구글 창이 닫혔다')),
+    }).requestAccessToken();
+  });
+}
+
+// 원본 묶음이 만들어진 시각. 없으면(만든 적 없음, 서버가 답하지 않음) null
+const sourceStamp = () => fetch(SOURCE, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('Last-Modified') : null, () => null);
+
+// ---- 백업 ---- snapshot() = 지금 기록 { items, notes, settings, progress }. onChange(상태) = 화면 갱신.
+export function initDrive({ snapshot, onChange }) {
+  let busy = false, error = '', dirty = false, asked = false;
+  const status = () => ({ ...driveState(), busy, error, dirty });
+  const tell = () => onChange(status());
+
+  // ask = 사용자가 누른 순간이라 구글 창을 열어도 된다. force = 바뀐 것이 없어도 올린다.
+  async function run({ ask = false, force = false } = {}) {
+    if (busy || !driveState().on && !force) return;
+    busy = true;
+    try {
+      let token = savedToken() ?? (ask ? await askToken() : null); // 기다리기 전에 창을 연다(누른 순간을 놓치면 막힌다)
+      const data = await snapshot(), text = JSON.stringify(data), hash = await sha(text), src = await sourceStamp();
+      const changed = hash !== driveState().hash, newSource = src && src !== driveState().src;
+      dirty = !!(changed || newSource);
+      if ((dirty || force) && token) {
+        if (!data.items.length) throw new Error('기록이 비어 있어 올리지 않았다');
+        const id = driveState().id ?? Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+        tell();
+        let folder;
+        if (changed || force) {
+          const up = await upload(token, fileName(localDay(new Date()), id), text);
+          setState({ on: true, id, at: new Date().toISOString(), hash, size: up.size });
+          folder = up.folder;
+        }
+        if (newSource) {
+          const res = await fetch(SOURCE, { cache: 'no-store' });
+          if (!res.ok) throw new Error('원본 묶음을 읽지 못했다');
+          const made = res.headers.get('Last-Modified');
+          const up = await upload(token, `hi-data-${localDay(new Date(made))}.zip`, await res.blob(), 'application/zip');
+          setState({ src: made, at: new Date().toISOString(), srcSize: up.size });
+          folder = up.folder;
+        }
+        setState(await folderUse(token, folder).catch(() => ({}))); // 못 세어도 백업은 된 것이다
+        dirty = false; error = '';
+      }
+    } catch (err) {
+      console.error(err);
+      if (err.status === 401) dropToken();
+      error = err.message;
+    } finally { busy = false; tell(); }
+  }
+
+  const { on } = driveState();
+  if (on) loadScript().catch(() => {}).then(() => run());
+  else tell();
+  setInterval(run, 60_000); // 저장하는 곳이 여러 군데라 저장마다 부르지 않고 1분마다 지문을 견준다
+  document.addEventListener('visibilitychange', () => { if (document.hidden) run(); });
+  // 허용이 끝났고 오늘 백업이 없으면, 이 화면에서 처음 누를 때 한 번만 다시 받는다
+  document.addEventListener('click', e => {
+    const s = driveState();
+    if (asked || busy || !dirty || !s.on || savedToken() || s.at && localDay(new Date(s.at)) === localDay(new Date()) || e.target.closest?.('[data-drive]')) return;
+    asked = true;
+    run({ ask: true });
+  }, true);
+
+  return {
+    status,
+    prepare: () => loadScript().catch(() => {}), // 켜기 단추를 보일 때 미리 받아 둔다
+    backup: () => run({ ask: true, force: true }), // 켜기와 "지금 백업"
+    off() { setState({ on: false }); dropToken(); error = ''; tell(); },
+  };
+}
+
+// 상태 한 줄
+export function driveLabel({ on, at, busy, error, dirty }) {
+  if (busy) return '드라이브 백업 중';
+  if (error) return `드라이브 백업 안 됨: ${error}`;
+  if (!on) return '드라이브 백업 꺼짐';
+  const d = new Date(at), when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `드라이브 백업 ${when}${dirty ? ' · 새 기록 있음' : ''}`;
+}

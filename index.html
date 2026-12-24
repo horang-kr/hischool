@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer-when-downgrade"><!-- 구글 로그인이 http://localhost에서 요구한다 -->
+  <title>하이스쿨</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#fffdf9">
+  <!-- 글꼴: 본문 Pretendard, 제목·숫자 강조 Jua (디자인 "크림 & 크레용"). 못 읽으면 시스템 글꼴 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="plan">
+  <header class="topbar">
+    <h1><a href="#plan" aria-label="하이스쿨 홈"><span class="logo" aria-hidden="true">하</span><span class="app-name">하이스쿨</span></a></h1>
+    <nav class="tabs" id="tabs">
+      <button type="button" data-tab="plan" class="on">계획</button>
+      <button type="button" data-tab="library">교육자료</button>
+      <button type="button" data-tab="notes">메모</button>
+    </nav>
+    <div class="year-nav">
+      <button type="button" id="year-prev" aria-label="이전 연도">‹</button>
+      <span id="year-label">2026</span>
+      <button type="button" id="year-next" aria-label="다음 연도">›</button>
+    </div>
+    <button type="button" class="child-btn" id="child-btn"><span class="av" id="child-av" aria-hidden="true"></span><span id="child-label">설정</span><!-- 톱니바퀴: Lucide settings, ISC License, Copyright (c) Lucide Contributors -->
+      <svg class="gear" viewBox="0 0 24 24" role="img" aria-label="설정"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button type="button" class="user-btn" id="user-btn" hidden></button>
+    <button type="button" class="user-btn" id="print-btn"><!-- 프린터: Lucide printer, ISC License, Copyright (c) Lucide Contributors --><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>Print</button>
+    <button type="button" class="btn-primary" id="add-btn">+ 추가</button>
+  </header>
+  <div class="print-bar" id="print-bar" hidden><b>프린트용 페이지</b><span>A4 가로로 출력됩니다</span><button type="button" class="btn-primary" id="print-go">A4 출력</button><button type="button" class="user-btn" id="print-close">닫기</button></div>
+
+  <header class="utop" id="subbar"></header>
+
+  <main id="main"></main>
+
+  <footer class="foot"><a href="#sitemap">사이트맵</a> · <a href="#" id="export-link">JSON 내보내기</a> · <a href="#" id="import-link">불러오기</a><span hidden> · <a href="#" id="drive-link" data-drive="now"></a></span><input type="file" id="import-file" accept="application/json,.json" hidden></footer>
+
+  <dialog id="item-dialog" aria-labelledby="item-dialog-title">
+    <form method="dialog" id="item-form">
+      <h2 id="item-dialog-title">항목 추가</h2>
+      <label>제목 <input name="title" required autocomplete="off"></label>
+      <fieldset class="seg">
+        <legend>카테고리</legend>
+        <div class="seg-row" data-cats></div>
+      </fieldset>
+      <label class="theme-field" hidden>분류 <select name="theme"></select></label>
+      <label class="place-field" hidden>어디서 <select name="place"><option value="home">집에서</option><option value="in">밖에서 · 실내</option><option value="out">밖에서 · 실외</option><option value="both">집·밖</option></select></label>
+      <fieldset class="seg">
+        <legend>유형</legend>
+        <div class="seg-row">
+          <label><input type="radio" name="kind" value="range" checked><span>기간</span></label>
+          <label><input type="radio" name="kind" value="days"><span>며칠</span></label>
+          <label><input type="radio" name="kind" value="day"><span>하루</span></label>
+        </div>
+      </fieldset>
+      <div class="range-fields">
+        <label>시작 <span class="ym"><select name="startY"></select><select name="startM"></select></span></label>
+        <label>종료 <span class="ym"><select name="endY"></select><select name="endM"></select></span></label>
+      </div>
+      <label class="weekly-field">매주 <select name="weekly"><option value="">없음</option><option value="1">월요일</option><option value="2">화요일</option><option value="3">수요일</option><option value="4">목요일</option><option value="5">금요일</option><option value="6">토요일</option><option value="0">일요일</option></select></label>
+      <div class="day-fields" hidden>
+        <label>날짜 <input type="date" name="date"></label>
+      </div>
+      <div class="days-fields range-fields" hidden>
+        <label>시작 <input type="date" name="dfrom"></label>
+        <label>종료 <input type="date" name="dto"></label>
+      </div>
+      <label>위치 <input name="location" autocomplete="off" placeholder="장소 이름이나 주소"></label>
+      <label class="check"><input type="checkbox" name="done"> 완료</label>
+      <label>메모 <textarea name="memo" rows="3"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn-danger" id="item-delete" hidden>삭제</button>
+        <span class="spacer"></span>
+        <button type="button" id="item-cancel">취소</button>
+        <button type="submit" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="note-dialog" aria-labelledby="note-dialog-title">
+    <form method="dialog" id="note-form">
+      <h2 id="note-dialog-title">메모 추가</h2>
+      <label>제목 <input name="title" required autocomplete="off"></label>
+      <fieldset class="seg">
+        <legend>카테고리</legend>
+        <div class="seg-row" data-cats></div>
+      </fieldset>
+      <label>본문 <textarea name="body" rows="8"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn-danger" id="note-delete" hidden>삭제</button>
+        <span class="spacer"></span>
+        <button type="button" id="note-cancel">취소</button>
+        <button type="submit" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="obs-dialog" aria-labelledby="obs-dialog-title">
+    <form method="dialog" id="obs-form">
+      <h2 id="obs-dialog-title">관찰 기록</h2>
+      <input type="hidden" name="id">
+      <label>개념 <select name="skill"></select></label>
+      <fieldset class="seg">
+        <legend>어떻게 했나</legend>
+        <div class="seg-row" data-hows></div>
+      </fieldset>
+      <div class="range-fields">
+        <label>날짜 <input type="date" name="at" required></label>
+        <label>수 범위 <span class="ym"><input type="number" name="lo" min="0" max="100" inputmode="numeric" aria-label="수 범위 시작"><input type="number" name="hi" min="0" max="100" inputmode="numeric" aria-label="수 범위 끝"></span></label>
+      </div>
+      <label>재료·상황 <input name="ctx" autocomplete="off" list="obs-ctxs" placeholder="큐브와 접시"></label>
+      <datalist id="obs-ctxs"></datalist>
+      <label class="check"><input type="checkbox" name="fresh"> 처음 써 본 재료·상황</label>
+      <label>설명 방식 <select name="say"><option value="">고르지 않음</option><option value="act">행동으로</option><option value="word">말로</option><option value="draw">그림으로</option></select></label>
+      <label>메모 <textarea name="note" rows="2"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn-danger" id="obs-delete" hidden>삭제</button>
+        <span class="spacer"></span>
+        <button type="button" id="obs-cancel">취소</button>
+        <button type="submit" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="growth-dialog" aria-labelledby="growth-dialog-title">
+    <form method="dialog" id="growth-form" novalidate>
+      <h2 id="growth-dialog-title">성장 기록</h2>
+      <input type="hidden" name="id">
+      <label>날짜 <input type="date" name="date" required></label>
+      <div class="range-fields">
+        <label>키 (cm) <input type="number" name="height" step="0.1" min="30" max="200" inputmode="decimal" placeholder="98.5"></label>
+        <label>몸무게 (kg) <input type="number" name="weight" step="0.1" min="1" max="150" inputmode="decimal" placeholder="15.2"></label>
+      </div>
+      <details id="growth-head">
+        <summary>머리둘레</summary>
+        <label>머리둘레 (cm) <input type="number" name="head" step="0.1" min="20" max="70" inputmode="decimal"></label>
+      </details>
+      <fieldset class="seg">
+        <legend>잰 곳</legend>
+        <div class="seg-row" data-wheres></div>
+      </fieldset>
+      <label>메모 <textarea name="memo" rows="2"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn-danger" id="growth-delete" hidden>삭제</button>
+        <span class="spacer"></span>
+        <button type="button" id="growth-cancel">취소</button>
+        <button type="submit" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="check-dialog" aria-labelledby="check-dialog-title">
+    <form method="dialog" id="check-form" novalidate>
+      <h2 id="check-dialog-title">받은 날</h2>
+      <input type="hidden" name="title">
+      <label>받은 날 (모르면 비워 둡니다) <input type="date" name="date"></label>
+      <label class="check" id="check-growth-row"><input type="checkbox" name="growth"> 이어서 이날 잰 키·몸무게 적기</label>
+      <div class="actions">
+        <button type="button" class="btn-danger" id="check-clear" hidden>받지 않음으로</button>
+        <span class="spacer"></span>
+        <button type="button" id="check-cancel">취소</button>
+        <button type="submit" class="btn-primary">받음</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="sick-dialog" aria-labelledby="sick-dialog-title">
+    <form method="dialog" id="sick-form" novalidate>
+      <h2 id="sick-dialog-title">아픈 기록</h2>
+      <input type="hidden" name="id">
+      <label>무엇으로 아팠나요 <input name="title" maxlength="40" placeholder="감기, 중이염, 열" required></label>
+      <div class="range-fields">
+        <label>시작한 날 <input type="date" name="start" required></label>
+        <label>끝난 날 <input type="date" name="end"></label>
+      </div>
+      <label>가장 높았던 체온 (℃) <input type="number" name="temp" step="0.1" min="34" max="43" inputmode="decimal" placeholder="38.5"></label>
+      <label>병원 <input name="clinic" maxlength="40"></label>
+      <label>진단 <input name="dx" maxlength="60"></label>
+      <label>약 <input name="meds" maxlength="120" placeholder="약 이름과 먹인 기간"></label>
+      <label>메모 <textarea name="memo" rows="2"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn-danger" id="sick-delete" hidden>삭제</button>
+        <span class="spacer"></span>
+        <button type="button" id="sick-cancel">취소</button>
+        <button type="submit" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="care-dialog" aria-labelledby="care-dialog-title">
+    <form method="dialog" id="care-form" novalidate>
+      <h2 id="care-dialog-title">시력 기록</h2>
+      <input type="hidden" name="id">
+      <input type="hidden" name="kind">
+      <label>날짜 <input type="date" name="date" required></label>
+      <div class="range-fields" data-care="eye">
+        <label>왼쪽 <input type="number" name="left" step="0.05" min="0.05" max="2.5" inputmode="decimal" placeholder="0.6"></label>
+        <label>오른쪽 <input type="number" name="right" step="0.05" min="0.05" max="2.5" inputmode="decimal" placeholder="0.6"></label>
+      </div>
+      <fieldset class="seg" data-care="tooth">
+        <legend>한 일</legend>
+        <div class="hwhat" data-tooth></div>
+      </fieldset>
+      <label>병원 <input name="clinic" maxlength="40"></label>
+      <label>메모 <textarea name="memo" rows="2"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn-danger" id="care-delete" hidden>삭제</button>
+        <span class="spacer"></span>
+        <button type="button" id="care-cancel">취소</button>
+        <button type="submit" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-dialog-title">
+    <form method="dialog" id="settings-form">
+      <h2 id="settings-dialog-title">아이와 과목</h2>
+      <fieldset class="seg" id="account" hidden>
+        <legend>구글 계정</legend>
+        <div id="account-body"></div>
+        <div id="drive-row" class="drive" hidden></div>
+      </fieldset>
+      <label>이름 <input name="name" autocomplete="off"></label>
+      <fieldset class="seg">
+        <legend>성별</legend>
+        <div class="seg-row">
+          <label><input type="radio" name="gender" value="M"><span>남</span></label>
+          <label><input type="radio" name="gender" value="F"><span>여</span></label>
+          <label><input type="radio" name="gender" value="" checked><span>선택 안 함</span></label>
+        </div>
+      </fieldset>
+      <label>생년월일 <input type="date" name="birth"></label>
+      <fieldset class="seg">
+        <legend>계획 첫 화면</legend>
+        <div class="seg-row">
+          <label><input type="radio" name="planView" value="" checked><span>연간</span></label>
+          <label><input type="radio" name="planView" value="month"><span>월간</span></label>
+          <label><input type="radio" name="planView" value="week"><span>주간</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="seg">
+        <legend>과목과 주 담당</legend>
+        <div class="subject-rows" id="subject-rows"></div>
+      </fieldset>
+      <div class="actions">
+        <button type="button" id="rec-open">선생님들의 추천 받기</button>
+        <span class="spacer"></span>
+        <button type="button" id="settings-cancel">취소</button>
+        <button type="submit" class="btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rec-dialog" aria-labelledby="rec-dialog-title">
+    <form method="dialog" id="rec-form">
+      <h2 id="rec-dialog-title">선생님들의 추천</h2>
+      <div id="rec-body"></div>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="rec-cancel">취소</button>
+        <button type="submit" class="btn-primary" id="rec-add">선택 추가</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

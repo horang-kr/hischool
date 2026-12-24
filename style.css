@@ -1488,3 +1488,4 @@ body:is([data-tab="today"], [data-tab="more"]) .year-nav { display: none; }
   .tdr:has(.tdc label + label) { flex-direction: column; align-items: stretch; }
   .tdr:has(.tdc label + label) .tdc { justify-content: flex-start; max-width: none; }
 }
+.dcl h2 .aadd { float: right; border: 0; background: none; padding: 4px 8px; color: var(--accent); font: 700 13px var(--font); cursor: pointer; }

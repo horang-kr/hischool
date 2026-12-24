@@ -54,6 +54,13 @@ export function current(math, mp, today) {
   const m = mon.getUTCMonth() + 1, mine = all.filter(w => w.month.m === m);
   return mine[Math.min(Math.ceil(mon.getUTCDate() / 7), mine.length) - 1] ?? all.findLast(w => w.month.m < m) ?? all[0];
 }
+// 놀이를 달, 주, 요일(월요일부터) 순서로 한 줄로: [{ p: 놀이, m: 달, w: 주, key: '<주>/<요일>' }]
+export const playList = math => math.months.flatMap(m => (m.weeks ?? []).flatMap(w => [...(w.plays ?? [])].sort((a, b) => (DAYS.indexOf(a.day) + 6) % 7 - (DAYS.indexOf(b.day) + 6) % 7).map(p => ({ p, m, w, key: doneKey(`m${m.m}-w${w.n}`, p.day) }))));
+// 다음 할 놀이: 날짜와 상관없이 체크하지 않은 첫 놀이. "이 주부터 하기"로 고른 주가 있으면 그 주부터 찾고, 없으면 앞에 남은 것. 다 했으면 undefined. 오늘 화면과 수학 화면이 같이 쓴다.
+export function nextPlay(math, mp) {
+  const left = playList(math).filter(x => !mp?.done?.[x.key]), at = a => weeksOf(math).findIndex(w => w.at === a), from = mp?.since ? at(mp.at) : 0;
+  return left.find(x => at(x.key.split('/')[0]) >= from) ?? left[0];
+}
 export const weekAt = (math, at) => weeksOf(math).find(w => w.at === at) ?? null;
 
 // 달의 다음 단계 진행 기준: gate의 개념마다 Level 3 이상인가. 넘어갈지는 부모가 정한다(막지 않는다).

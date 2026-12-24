@@ -1,7 +1,7 @@
 // today.js — 오늘 화면(#today)과 더보기(#more).
 // 날짜표가 아니라 실제 진도를 따른다: 과목마다 아직 안 한 첫 것 하나. 오늘 한 과목의 다음 것은 "더 한다면"으로 내려간다.
 import { toggleDone, kakaoKey, kakaoStat, eggKey, beeKey, sightKey, sightBooks, termWeeks, classDay, CLASSES, BOOK_SERIES } from './edu.js';
-import { DAYS, doneKey, toggleDone as toggleMath, toggleRead } from './math.js';
+import { playList, nextPlay, toggleDone as toggleMath, toggleRead } from './math.js';
 import { topics, volOf, label, isDone, topicDone, nextTopic, toggleKo } from './hangul.js';
 import { isDayItem } from './roadmap.js';
 import { esc } from './edu-view.js';
@@ -29,14 +29,14 @@ export function todayPlan({ programs = {}, math, hangul, progress, items = [] },
     put(all.filter(b => on[b.id] === today).map(task), next && task(next));
   }
   if (math) {
-    const mp = progress.math ?? {}, all = math.months.flatMap(m => (m.weeks ?? []).flatMap(w => [...(w.plays ?? [])].sort((a, b) => (DAYS.indexOf(a.day) + 6) % 7 - (DAYS.indexOf(b.day) + 6) % 7).map(p => ({ p, m, w, at: `m${m.m}-w${w.n}` }))));
-    const task = ({ p, m, w, at }) => ({
-      cls: 's-math', subj: '수학', title: p.title, sub: `${m.m}월 ${w.n}주 · ${math.skills.find(s => s.id === p.skill)?.name ?? ''}`, href: `#math/day/${at}/${p.day}`,
-      checks: [{ key: `math|${doneKey(at, p.day)}`, label: '놀이', on: !!mp.done?.[doneKey(at, p.day)] },
+    const mp = progress.math ?? {};
+    const task = ({ p, m, w, key }) => ({
+      cls: 's-math', subj: '수학', title: p.title, sub: `${m.m}월 ${w.n}주 · ${math.skills.find(s => s.id === p.skill)?.name ?? ''}`, href: `#math/day/${key}`,
+      checks: [{ key: `math|${key}`, label: '놀이', on: !!mp.done?.[key] },
         ...(p.vols ?? []).map(n => ({ key: `mread|${n}`, label: `책 ${math.series?.vols.find(v => v[0] === n)?.[1] ?? n}`, on: !!mp.read?.[n] }))],
     });
-    const past = madeToday(mp.done), next = all.find(x => !mp.done?.[doneKey(x.at, x.p.day)]);
-    put(all.filter(x => past.includes(doneKey(x.at, x.p.day))).map(task), next && task(next));
+    const past = madeToday(mp.done), next = nextPlay(math, mp);
+    put(playList(math).filter(x => past.includes(x.key)).map(task), next && task(next));
   }
   if (hangul) { // 보유한 교재를 모두 체크해야 그 글자가 끝난다
     const task = t => ({ cls: 's-ko', subj: '한글', title: label(t), sub: t.sound ? `"${t.sound}"` : '', href: '#ko', checks: hangul.books.filter(b => b.own && volOf(t, b.key) !== undefined).map(b => ({ key: `ko|${b.key}/${t.id}`, label: b.short ?? b.name, on: isDone(progress, b.key, t.id) })) });

@@ -1,6 +1,6 @@
 // math-view.js — 수학 화면의 HTML. 자료와 기록을 받아 문자열을 돌려준다. 상태와 저장소를 모른다.
 // 화면: #math 오늘, #math/plan 계획, #math/plan/<달> 달 상세, #math/skills 개념, #math/skills/<개념 ID> 개념 상세, #math/kit 자료.
-import { LEVELS, HOWS, DAYS, KIT, allObs, skillState, current, weekAt, doneKey, startMonday, gateCheck, todayPlays, atKey, dueSkills, review } from './math.js';
+import { LEVELS, HOWS, DAYS, KIT, allObs, skillState, current, weekAt, doneKey, startMonday, gateCheck, todayPlays, nextPlay, atKey, dueSkills, review } from './math.js';
 import { esc } from './edu-view.js';
 
 const crumb = (href, up, title, desc) => `<a class="back" href="${href}">‹ ${up}</a><h1>${esc(title)}</h1>${desc ? `<span class="desc">${esc(desc)}</span>` : ''}`;
@@ -179,10 +179,10 @@ export function renderMath(math, progress, path = '', ui = {}, today = '') {
   // 심화: 이 달의 진행 기준에 모두 닿았을 때만 권한다
   const gates = gateCheck(math, cur.month, obs), deeper = gates.length && gates.every(g => g.ok) && cur.month.stretch ? cur.month.stretch : '';
   // 한 화면(#math, #math/plan, #math/plan/<달>): 달 고르기, 그 달의 정보, 주마다 요일 카드와 체크. 영어 프로그램 상세(#kakao)와 같은 구성.
-  // 달을 고르지 않으면 지금 하는 달.
+  // 달을 고르지 않으면(#math) 다음 할 놀이가 있는 달을 열고 그 카드를 돋보이게 한다. 다 했으면 지금 하는 달.
   // 주간 보기의 수학 카드는 #math/day/<주>/<요일>로 온다: 그 주의 달을 열고 그 요일 카드를 돋보이게 한다(app.js가 그 카드로 스크롤).
-  const from = tab === 'day' ? weekAt(math, key) : null, focus = from ? doneKey(from.at, dkey) : '';
-  const sel = from?.month ?? ((tab === 'plan' && math.months.find(m => String(m.m) === key)) || cur.month), isCur = sel === cur.month;
+  const from = tab === 'day' ? weekAt(math, key) : null, todo = nextPlay(math, mp), focus = from ? doneKey(from.at, dkey) : tab ? '' : todo?.key;
+  const sel = from?.month ?? ((tab === 'plan' && math.months.find(m => String(m.m) === key)) || (!tab && todo?.m) || cur.month), isCur = sel === cur.month;
   const count = m => { const ks = m.weeks.flatMap(w => DAYS.filter(d => math.routine?.[d] || w.plays.some(x => x.day === d)).map(d => doneKey(atKey(m.m, w.n), d))); return [ks.filter(k => mp.done?.[k]).length, ks.length]; };
   const months = math.months.map(m => `<button type="button" data-mgo="#math/plan/${m.m}"${m === sel ? ' class="on"' : ''}>${m.m}월<small>${m === cur.month ? '지금 · ' : ''}${count(m).join('/')}</small></button>`).join('');
   const q = (math.quarters ?? []).find(x => x.n === Math.ceil(sel.m / 3));
@@ -204,9 +204,9 @@ export function renderMath(math, progress, path = '', ui = {}, today = '') {
         ['보드게임', day === 'sat' && gameList(sel)], ['생활 수학', (day === 'sat' || day === 'sun') && asks(sel.life)],
       ]);
     const song = weekSong(math, sel, w), vids = ps.flatMap(x => x.videos ?? []), tune = (song.day === day ? `<span class="msong">노래 ${videoLink(math, song.title, 'Super Simple Songs')}</span>` : '') + (vids.length ? `<span class="msong">영상 ${vids.map(v => videoLink(math, v)).join(', ')}</span>` : ''); // 영상은 주제가 맞는 놀이에 붙인다(plays[].videos)
-    return `<div class="dc${grp}${on ? ' done' : ''}${now ? ' next' : ''}${k === focus ? ' focus' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-mdone="${k}"${on ? ' checked' : ''}>${DAY_KO[day]}요일</span>${on ? `<em>${+on.slice(5, 7)}.${+on.slice(8)} 완료</em>` : ''}${now ? '<b class="badge">오늘</b>' : ''}</label>${body}${tune}</div>`;
+    return `<div class="dc${grp}${on ? ' done' : ''}${now ? ' next' : ''}${k === focus ? ' focus' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-mdone="${k}"${on ? ' checked' : ''}>${DAY_KO[day]}요일</span>${on ? `<em>${+on.slice(5, 7)}.${+on.slice(8)} 완료</em>` : ''}${now ? '<b class="badge">오늘</b>' : k === todo?.key ? '<b class="badge">다음</b>' : ''}</label>${body}${tune}</div>`;
   };
-  const weeks = sel.weeks.map(w => { const at = atKey(sel.m, w.n), on = at === cur.at; return `<section class="mweek${on ? ' now' : ''}"><h2>${w.n}주${on ? '<span class="chip pg">지금</span>' : `<button type="button" data-mat="${at}">이 주부터 하기</button>`}</h2><div class="unit mwk">${WEEK.map(d => dayCard(w, at, DAYS[d])).join('')}</div></section>`; }).join('');
+  const weeks = sel.weeks.map(w => { const at = atKey(sel.m, w.n), on = at === cur.at; return `<section class="mweek${on ? ' now' : ''}"><h2>${w.n}주${on ? todayDay && '<span class="chip pg">지금</span>' : `<button type="button" data-mat="${at}">이 주부터 하기</button>`}</h2><div class="unit mwk">${WEEK.map(d => dayCard(w, at, DAYS[d])).join('')}</div></section>`; }).join('');
   const [dn, total] = count(sel);
   const goals = math.goals?.length ? `<details class="mgoals"><summary>연간 목표 (가정 목표이고 연령별 성취 기준이 아니다)</summary><table><tr><th>영역</th><th>항목</th><th>기본</th><th>심화</th></tr>${math.goals.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></details>` : '';
   return {

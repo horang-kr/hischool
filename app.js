@@ -275,16 +275,20 @@ $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) location.hash = b.dataset.tab; // hashchange가 그린다
 });
+// 주소가 가리키는 자리로 내려간다
+function jump() {
+  if (state.view === 'daycare') document.getElementById(`dc-${location.hash.split('/')[1]}`)?.scrollIntoView(); // #daycare/parent, #daycare/bday
+  if (location.hash === '#library/game') document.getElementById('lib-game')?.scrollIntoView(); // 교육자료의 보드게임 구역
+  if (state.view === 'goals') document.getElementById(`goal-${location.hash.split('/')[1]}`)?.scrollIntoView(); // #goals/<영역>
+  if (state.view === 'math') document.querySelector('.dc.focus, .msk.focus')?.scrollIntoView({ block: 'center' }); // #math/day/<주>/<요일>: 주간 보기에서 누른 요일 카드. #math/skills/<개념>: 그 개념 카드. #math: 다음 할 놀이 카드
+}
 addEventListener('hashchange', () => {
   state.view = viewFromHash();
   state.tab = tabOf(state.view);
   fitYear();
   render();
   scrollTo(0, 0);
-  if (state.view === 'daycare') document.getElementById(`dc-${location.hash.split('/')[1]}`)?.scrollIntoView(); // #daycare/parent, #daycare/bday
-  if (location.hash === '#library/game') document.getElementById('lib-game')?.scrollIntoView(); // 교육자료의 보드게임 구역
-  if (state.view === 'goals') document.getElementById(`goal-${location.hash.split('/')[1]}`)?.scrollIntoView(); // #goals/<영역>
-  if (state.view === 'math') document.querySelector('.dc.focus, .msk.focus')?.scrollIntoView({ block: 'center' }); // #math/day/<주>/<요일>: 주간 보기에서 누른 요일 카드. #math/skills/<개념>: 그 개념 카드
+  jump();
 });
 
 // ---- 진도표 ----
@@ -390,13 +394,18 @@ $('#main').addEventListener('toggle', e => { if (e.target.matches('.buy') && !e.
 $('#main').addEventListener('click', e => {
   const b = e.target.closest('[data-theme]');
   if (b) { state.theme = b.dataset.theme; render(); }
-  if (!e.target.closest('.aadd')) return;
+  const add = e.target.closest('.aadd');
+  if (!add) return;
   openItemDialog(null);
-  const f = itemForm.elements;
-  f.category.value = 'activity';
+  const f = itemForm.elements, dc = state.view === 'daycare';
+  f.category.value = dc ? 'daycare' : 'activity';
   f.startY.value = f.endY.value = state.year;
+  if (dc) { // 하루 일정으로 연다. 보고 있는 학년도(3월부터)가 오늘과 다르면 그 해 3월 1일
+    f.kind.value = 'day';
+    if (todayStr < `${state.year}-03-01` || todayStr > `${state.year + 1}-02-29`) f.date.value = `${state.year}-03-01`;
+  }
   syncKind();
-  f.theme.value = state.view === 'trip' ? 'trip' : state.theme ?? '';
+  f.theme.value = dc ? add.dataset.add : state.view === 'trip' ? 'trip' : state.theme ?? '';
 });
 $('#main').addEventListener('change', async e => {
   const item = state.items.find(i => i.id === e.target.dataset.act);
@@ -878,4 +887,5 @@ initHealth({ store, state, render, load, source: data.health, today: todayStr, u
 try { await load(); } catch (err) { console.error(err); }
 fitYear();
 render();
+jump();
 if (!matchMedia('(min-width: 768px)').matches) $('.mh.cur')?.scrollIntoView({ block: 'center' });

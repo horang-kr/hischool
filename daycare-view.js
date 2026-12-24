@@ -7,7 +7,7 @@ const when = i => isDayItem(i) ? md(i.start) : `${md(i.start)}~${md(i.end)}`;
 
 // 일정 표. 누르면 편집창(.dcrow[data-id]). 지난 일정은 흐리게.
 // 행사는 제목 앞에 분류 캡슐, 부모 일정은 오른쪽에 참여 체크(item.done, 체험의 다녀옴과 같은 data-act 저장).
-const table = (title, id, list, today, parent) => `<section class="hlist dcl" id="${id}"><h2>${title} <small>${parent ? `참여 ${list.filter(i => i.done).length}/` : ''}${list.length}개</small></h2>`
+const table = (title, id, list, today, parent) => `<section class="hlist dcl" id="${id}"><h2>${title} <small>${parent ? `참여 ${list.filter(i => i.done).length}/` : ''}${list.length}개</small><button type="button" class="aadd" data-add="${parent ? 'parent' : ''}" aria-label="${title} 추가">+ 추가</button></h2>`
   + (list.length ? `<table><tbody>${list.map(i => {
     const th = !parent && DAYCARE_THEMES.find(t => t.key === i.theme);
     const ck = parent ? `<td class="dck"><label class="gck wkn"><input type="checkbox" data-act="${esc(i.id)}" aria-label="${esc(i.title)} 참여"${i.done ? ' checked' : ''}></label></td>` : '';

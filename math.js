@@ -61,6 +61,8 @@ export function nextPlay(math, mp) {
   const left = playList(math).filter(x => !mp?.done?.[x.key]), at = a => weeksOf(math).findIndex(w => w.at === a), from = mp?.since ? at(mp.at) : 0;
   return left.find(x => at(x.key.split('/')[0]) >= from) ?? left[0];
 }
+// 전집 권의 표지 주소: series.covers 폴더의 01.jpg. 폴더가 없으면 빈 값
+export const volSrc = (series, n) => series?.covers ? `${series.covers}/${String(n).padStart(2, '0')}.jpg` : '';
 export const weekAt = (math, at) => weeksOf(math).find(w => w.at === at) ?? null;
 
 // 달의 다음 단계 진행 기준: gate의 개념마다 Level 3 이상인가. 넘어갈지는 부모가 정한다(막지 않는다).

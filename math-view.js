@@ -1,6 +1,6 @@
 // math-view.js — 수학 화면의 HTML. 자료와 기록을 받아 문자열을 돌려준다. 상태와 저장소를 모른다.
 // 화면: #math 오늘, #math/plan 계획, #math/plan/<달> 달 상세, #math/skills 개념, #math/skills/<개념 ID> 개념 상세, #math/kit 자료.
-import { LEVELS, HOWS, DAYS, KIT, allObs, skillState, current, weekAt, doneKey, startMonday, gateCheck, todayPlays, nextPlay, atKey, dueSkills, review } from './math.js';
+import { LEVELS, HOWS, DAYS, KIT, allObs, skillState, current, weekAt, doneKey, startMonday, gateCheck, todayPlays, nextPlay, atKey, dueSkills, review, volSrc } from './math.js';
 import { esc } from './edu-view.js';
 
 const crumb = (href, up, title, desc) => `<a class="back" href="${href}">‹ ${up}</a><h1>${esc(title)}</h1>${desc ? `<span class="desc">${esc(desc)}</span>` : ''}`;
@@ -37,8 +37,8 @@ const gameList = m => m.games?.length ? `<ul class="mgames">${m.games.map(([n, w
 const kitOwn = (math, mp) => ({ ...Object.fromEntries((math.kit ?? []).filter(k => k.own).map(k => [k.key, k.own])), ...mp.kit });
 const kitLine = (math, keys, own = {}) => (keys ?? []).map(k => math.kit.find(x => x.key === k)).filter(Boolean).map(k => `<span class="mkit${has(own[k.key]) ? ' have' : ''}"><b>${esc(k.name)}</b>${has(own[k.key]) ? ' <small>있음</small>' : k.alt ? ` <small>없으면 ${esc(k.alt)}</small>` : ''}</span>`).join('');
 // 전집의 권을 읽은 권 체크와 함께. nums = 권 번호들, read = progress.math.read
-// 권의 표지: series.covers 폴더의 01.jpg. 폴더가 없으면 그리지 않는다
-const volCover = (sr, n) => sr.covers ? `<img class="cv" src="${esc(sr.covers)}/${String(n).padStart(2, '0')}.jpg" alt="" loading="lazy">` : '';
+// 권의 표지. 표지 폴더가 없으면 그리지 않는다
+const volCover = (sr, n) => sr.covers ? `<img class="cv" src="${esc(volSrc(sr, n))}" alt="" loading="lazy">` : '';
 // 한 줄에 한 권: 체크, 표지, 번호와 제목, 주제
 const volChecks = (math, nums, read = {}) => { const rows = volRows(math, nums, read); return rows && `<div class="mvols">${rows}</div>`; };
 const volRows = (math, nums, read = {}) => (nums ?? []).map(n => math.series?.vols.find(v => v[0] === n)).filter(Boolean).map(([n, t, , topic]) => `<label class="mvol${math.series.covers ? ' pic' : ''}${read[n] ? ' on' : ''}"><input type="checkbox" data-mread="${n}"${read[n] ? ' checked' : ''}>${volCover(math.series, n)}<b><i>${n}</i>${esc(t)}</b>${topic ? `<small>${esc(topic)}</small>` : ''}</label>`).join('');

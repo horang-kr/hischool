@@ -108,7 +108,7 @@ function render() {
     $('#main').innerHTML = v.html;
     return;
   }
-  if (state.view === 'today') { $('#main').innerHTML = renderToday(todayPlan({ programs, math, hangul, progress: state.progress, items: state.items.filter(i => activeCategories().some(c => c.key === i.category)) }, todayStr), todayStr, healthWeekCard(data.health, state.progress, state.settings.child, todayStr)); return; }
+  if (state.view === 'today') { $('#main').innerHTML = renderToday(todayPlan({ programs, math, hangul, books: books(), progress: state.progress, items: state.items.filter(i => activeCategories().some(c => c.key === i.category)) }, todayStr), todayStr, healthWeekCard(data.health, state.progress, state.settings.child, todayStr)); return; }
   if (state.view === 'more') { $('#main').innerHTML = renderMore([['#activity', '체험', `다녀온 곳 ${activities().filter(i => i.done).length}`], ['#daycare', '어린이집', '행사와 부모 일정'], ['#library', '교육자료', `보유 도서 ${books().filter(b => !gone()[b.key] && b.group !== 'game').length}`], ['#notes', '메모', `${state.notes.length}개`], ['#sitemap', '사이트맵', '모든 화면 한눈에']]); return; }
   $('#main').innerHTML = state.tab === 'plan' ? renderPlanTabs() + renderPlanBody() : state.tab === 'library' ? renderLibrary(books(), gone(), state.progress.wish, state.progress.solved) : renderNotes();
 }

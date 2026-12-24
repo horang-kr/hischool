@@ -141,7 +141,9 @@ a.wcard, button.wcard { color: inherit; font: inherit; text-align: left; text-de
 /* ---------- 계획표 (공통) ---------- */
 .plan { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: clip; }
 .corner { grid-area: 1 / 1; background: var(--head); }
-.mh { font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; padding: 8px 4px; background: var(--sn-head); display: flex; align-items: center; justify-content: center; gap: 4px; }
+.mh { font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; padding: 8px 4px; background: var(--sn-head); display: flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; }
+.mh:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.mh:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mh svg { flex: none; width: 15px; height: 15px; fill: none; stroke: var(--sn); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mh svg .fill { fill: var(--sn); stroke: none; }
 .mh svg .eye { fill: #fff3b0; stroke: none; }

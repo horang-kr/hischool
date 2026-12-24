@@ -1,20 +1,24 @@
 // drive.js — 앱 기록을 구글 드라이브에 저절로 백업한다. 파일은 "JSON 내보내기"와 같은 모양이라 "불러오기"로 되돌린다.
 // 권한은 drive.file: 이 앱이 만든 파일만 본다. 폴더 "하이스쿨 백업"에 날짜와 기기마다 파일 하나(hi-backup-날짜-기기.json).
 // 책 목록과 커리큘럼 원본은 tools/backup-data.py가 만든 data/backup.zip을 hi-data-날짜.zip으로 올린다(다시 만든 때만).
+// 같은 내용을 사람이 보는 구글 시트 하나로도 둔다. 늘 같은 시트를 새 내용으로 바꾼다(시트에서 고친 것은 덮인다. 지난 모습은 시트의 버전 기록에 있다).
 // 기기 이름(id)이 다르면 파일도 다르다: 다른 브라우저나 기록을 지운 브라우저가 좋은 백업을 덮지 못한다.
 import { CLIENT_ID, getUser, loadScript } from './auth.js';
+import { xlsx } from './sheet.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
 const FOLDER = '하이스쿨 백업', SOURCE = 'data/backup.zip', KEY = 'hi.drive', TOKEN = 'hi.drive.token';
 
 const readJson = (box, key) => { try { return JSON.parse(box.getItem(key)); } catch { return null; } };
-// { on, id: 기기 이름, at: 마지막 백업 시각, hash: 그때 기록의 지문, src: 올린 원본 묶음이 만들어진 시각, size와 srcSize: 그 크기(바이트), files와 total: 폴더의 파일 수와 크기 }
+// { on, id: 기기 이름, at: 마지막 백업 시각, hash: 그때 기록의 지문, src: 올린 원본 묶음이 만들어진 시각, size와 srcSize: 그 크기(바이트), files와 total: 폴더의 파일 수와 크기, sheet: 시트에 넣은 내용의 표시, sheetId: 구글 시트 }
 export const driveState = () => readJson(localStorage, KEY) ?? {};
 const setState = patch => localStorage.setItem(KEY, JSON.stringify({ ...driveState(), ...patch }));
 
 export const localDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const fileName = (day, id) => `hi-backup-${day}-${id}.json`;
+const SHEET = 'application/vnd.google-apps.spreadsheet', XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const sheetName = id => `하이스쿨 자료와 기록 (자동 백업 ${id})`;
 const sha = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // ---- 드라이브 ----
@@ -33,12 +37,13 @@ const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/
 
 // 그날 파일이 있으면 내용을 바꾸고 없으면 만든다. 올라간 크기가 다르면 실패로 본다.
 // 5MB가 넘으면 한 번에 올리는 길을 못 쓴다(구글 문서). 올릴 주소를 먼저 받아 거기에 보낸다.
-export async function upload(token, name, body, type = 'application/json') {
+// as = 드라이브에 둘 모양. 구글 시트면 드라이브가 엑셀을 시트로 바꾸므로 크기를 견주지 않는다.
+export async function upload(token, name, body, type = 'application/json', as = type) {
   const { size } = new Blob([body]);
   const folder = await find(token, `name = '${FOLDER}' and mimeType = 'application/vnd.google-apps.folder'`)
     ?? (await call(token, `${API}?fields=id`, post({ name: FOLDER, mimeType: 'application/vnd.google-apps.folder' }))).id;
   const id = await find(token, `name = '${name}' and '${folder}' in parents`)
-    ?? (await call(token, `${API}?fields=id`, post({ name, parents: [folder], mimeType: type }))).id;
+    ?? (await call(token, `${API}?fields=id`, post({ name, parents: [folder], mimeType: as }))).id;
   let url = `${UP}/${id}?uploadType=media&fields=id,size`, method = 'PATCH';
   if (size > 5e6) {
     const res = await send(token, `${UP}/${id}?uploadType=resumable&fields=id,size`, { method, headers: { 'Content-Type': 'application/json', 'X-Upload-Content-Type': type }, body: '{}' });
@@ -46,8 +51,8 @@ export async function upload(token, name, body, type = 'application/json') {
     if (to) { url = to; method = 'PUT'; } // 브라우저가 주소를 못 읽으면 한 번에 올려 본다. 덜 올라가면 아래 크기 검사가 잡는다
   }
   const done = await call(token, url, { method, headers: { 'Content-Type': type }, body });
-  if (Number(done.size) !== size) throw new Error('올라간 크기가 다르다');
-  return { size, folder };
+  if (as === type && Number(done.size) !== size) throw new Error('올라간 크기가 다르다');
+  return { size, folder, id };
 }
 
 // 백업 폴더에 쌓인 파일 수와 크기. ponytail: 1000개까지만 센다(하루 두 개씩 1년 넘게). 넘으면 nextPageToken으로 이어 읽는다
@@ -78,8 +83,8 @@ function askToken() {
 // 원본 묶음이 만들어진 시각. 없으면(만든 적 없음, 서버가 답하지 않음) null
 const sourceStamp = () => fetch(SOURCE, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('Last-Modified') : null, () => null);
 
-// ---- 백업 ---- snapshot() = 지금 기록 { items, notes, settings, progress }. onChange(상태) = 화면 갱신.
-export function initDrive({ snapshot, onChange }) {
+// ---- 백업 ---- snapshot() = 지금 기록 { items, notes, settings, progress }. tables(기록) = 시트에 넣을 표들. onChange(상태) = 화면 갱신.
+export function initDrive({ snapshot, tables, onChange }) {
   let busy = false, error = '', dirty = false, asked = false;
   const status = () => ({ ...driveState(), busy, error, dirty });
   const tell = () => onChange(status());
@@ -92,7 +97,8 @@ export function initDrive({ snapshot, onChange }) {
       let token = savedToken() ?? (ask ? await askToken() : null); // 기다리기 전에 창을 연다(누른 순간을 놓치면 막힌다)
       const data = await snapshot(), text = JSON.stringify(data), hash = await sha(text), src = await sourceStamp();
       const changed = hash !== driveState().hash, newSource = src && src !== driveState().src;
-      dirty = !!(changed || newSource);
+      const mark = `${hash} ${src ?? driveState().src ?? ''}`, newSheet = mark !== driveState().sheet;
+      dirty = !!(changed || newSource || newSheet);
       if ((dirty || force) && token) {
         if (!data.items.length) throw new Error('기록이 비어 있어 올리지 않았다');
         const id = driveState().id ?? Math.random().toString(36).slice(2, 6).padEnd(4, '0');
@@ -109,6 +115,11 @@ export function initDrive({ snapshot, onChange }) {
           const made = res.headers.get('Last-Modified');
           const up = await upload(token, `hi-data-${localDay(new Date(made))}.zip`, await res.blob(), 'application/zip');
           setState({ src: made, at: new Date().toISOString(), srcSize: up.size });
+          folder = up.folder;
+        }
+        if (newSheet || force) {
+          const up = await upload(token, sheetName(id), xlsx(await tables(data)), XLSX, SHEET);
+          setState({ sheet: mark, sheetId: up.id, at: new Date().toISOString() });
           folder = up.folder;
         }
         setState(await folderUse(token, folder).catch(() => ({}))); // 못 세어도 백업은 된 것이다

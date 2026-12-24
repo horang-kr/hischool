@@ -7,6 +7,7 @@ import { renderActivities, renderTrips, activityYear, placeOf, dayLabel } from '
 import { renderMonth, renderWeekView, weekStart, shiftDay } from './month.js';
 import { CLIENT_ID, getUser, showLoginButton, logout } from './auth.js';
 import { initDrive, driveLabel, localDay, sizeLabel } from './drive.js';
+import { recordTables } from './sheet.js';
 import { renderMath, mathSummary, mathWeekCard, mathPlanBar, mathWeekEvents } from './math-view.js';
 import { initMath } from './math-ui.js';
 import { parseBackup, backupSummary, restore } from './backup.js';
@@ -218,7 +219,7 @@ function renderPlan() {
   let html = `<div class="plan" style="--cols:${packs.map((p, k) => cats[k].key === 'activity' && p.laneCount > 2 ? 'minmax(0,1.9fr)' : 'minmax(0,1fr)').join(' ')}"><div class="corner"></div>`;
   for (let m = 0; m < 12; m++) {
     const [key, name, icon] = seasonOf(m);
-    html += `<div class="mh ${key}${m === cur ? ' cur' : ''}" style="--i:${m + 2}"><svg viewBox="0 0 24 24" role="img" aria-label="${name}">${icon}</svg><span>${m + 1}월</span></div>`;
+    html += `<a class="mh ${key}${m === cur ? ' cur' : ''}" href="#plan/month" data-month="${m}" title="${m + 1}월 월간 보기" style="--i:${m + 2}"><svg viewBox="0 0 24 24" role="img" aria-label="${name}">${icon}</svg><span>${m + 1}월</span></a>`;
   }
   cats.forEach((c, k) => {
     const owner = OWNER_LABEL[state.settings.owners[c.key]];
@@ -551,6 +552,11 @@ $('#main').addEventListener('click', e => {
 });
 
 // ---- 월간, 주간 달력 ----
+// 연간 표의 달 이름: 그 달을 골라 두면 링크(#plan/month)가 월간으로 간다
+$('#main').addEventListener('click', e => {
+  const m = e.target.closest('.mh[data-month]');
+  if (m) state.month = +m.dataset.month;
+});
 // ‹ ›는 달을 넘긴다. 날짜 칸의 빈 곳을 누르면 그날 항목을 추가한다. 폰에서 일정이 있는 날은 아래 목록의 그날로 간다.
 $('#main').addEventListener('click', e => {
   const step = e.target.closest('[data-mstep]');
@@ -826,6 +832,8 @@ $('#export-link').addEventListener('click', e => {
 // ---- 드라이브 자동 백업 ---- ?demo에는 없다. 상태는 설정 창의 계정 아래와 맨 아래 줄에 보인다
 const drive = demo || !CLIENT_ID ? null : initDrive({
   snapshot: async () => ({ items: await store.listItems(), notes: await store.listNotes(), settings: await store.getSettings(), progress: await store.getProgress() }),
+  // 앱 기록의 표 + 자료의 표(보유자료, 구매내역 등. tools/backup-data.py가 만든 data/tables.json)
+  tables: async d => [...recordTables(d, { books: data.books, programs, health: data.health }), ...await fetch('data/tables.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : [])],
   onChange: s => renderDrive(s),
 });
 function renderDrive(s = drive?.status()) {
@@ -834,7 +842,7 @@ function renderDrive(s = drive?.status()) {
   link.parentElement.hidden = row.hidden || !s.on && !s.error;
   if (row.hidden) return;
   link.textContent = driveLabel(s);
-  row.innerHTML = `<span>${esc(driveLabel(s))}<small>앱 기록(일정, 진도, 구매, 성장, 아픈 기록)을 내 구글 드라이브의 "하이스쿨 백업" 폴더에 저장한다. 이 앱이 만든 파일만 본다</small>${s.on ? `<small class="use">앱 기록 <b>${s.size ? sizeLabel(s.size) : '-'}</b><br>책 목록과 커리큘럼 원본 ${s.src ? `<b>${s.srcSize ? sizeLabel(s.srcSize) : '-'}</b> (${localDay(new Date(s.src))}에 만든 묶음)` : '아직 저장 안 함'}${s.total ? `<br>드라이브에 쌓인 전체 <b>${sizeLabel(s.total)}</b> (파일 ${s.files}개)` : ''}</small>` : ''}</span>${s.on ? '<button type="button" data-drive="now">지금 백업</button><button type="button" data-drive="off">끄기</button>' : '<button type="button" data-drive="now">켜기</button>'}`;
+  row.innerHTML = `<span>${esc(driveLabel(s))}<small>앱 기록(일정, 진도, 구매, 성장, 아픈 기록)을 내 구글 드라이브의 "하이스쿨 백업" 폴더에 저장한다. 이 앱이 만든 파일만 본다</small>${s.on ? `<small class="use">앱 기록 <b>${s.size ? sizeLabel(s.size) : '-'}</b><br>책 목록과 커리큘럼 원본 ${s.src ? `<b>${s.srcSize ? sizeLabel(s.srcSize) : '-'}</b> (${localDay(new Date(s.src))}에 만든 묶음)` : '아직 저장 안 함'}${s.sheetId ? `<br><a href="https://docs.google.com/spreadsheets/d/${esc(s.sheetId)}" target="_blank" rel="noopener">구글 시트로 보기</a>` : ''}${s.total ? `<br>드라이브에 쌓인 전체 <b>${sizeLabel(s.total)}</b> (파일 ${s.files}개)` : ''}</small>` : ''}</span>${s.on ? '<button type="button" data-drive="now">지금 백업</button><button type="button" data-drive="off">끄기</button>' : '<button type="button" data-drive="now">켜기</button>'}`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-drive]');

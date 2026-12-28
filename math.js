@@ -145,7 +145,8 @@ export const toggleRead = (progress, n, today) => withMath(progress, mp => { con
 // 그날 한 것 체크. key = '<주>/<요일>'(m1-w1/mon), 값은 체크한 날짜. 관찰 기록과 따로다(했다는 것과 개념을 익혔다는 것은 따로 본다).
 export const doneKey = (at, day) => `${at}/${day}`;
 export const toggleDone = (progress, key, today) => withMath(progress, mp => { const { [key]: was, ...rest } = mp.done ?? {}; return { done: was ? rest : { ...rest, [key]: today } }; });
-export const toggleSeen = (progress, title) => withMath(progress, mp => ({ seen: { ...mp.seen, [title]: !mp.seen?.[title] } }));
+// 본 영상. progress.math.seen = { 영상 이름: 본 날 }. 날짜를 적기 전의 기록은 true다.
+export const toggleSeen = (progress, title, today = true) => withMath(progress, mp => ({ seen: { ...mp.seen, [title]: mp.seen?.[title] ? false : today } }));
 
 // ---- 돌아보기 (P2) ----
 // 기간(from~to, 'YYYY-MM-DD', 양 끝 포함)에 바뀐 것. 합친 점수는 만들지 않는다.

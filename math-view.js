@@ -1,5 +1,5 @@
 // math-view.js — 수학 화면의 HTML. 자료와 기록을 받아 문자열을 돌려준다. 상태와 저장소를 모른다.
-// 화면: #math 오늘, #math/plan 계획, #math/plan/<달> 달 상세, #math/skills 개념, #math/skills/<개념 ID> 개념 상세, #math/kit 자료.
+// 화면: #math 오늘, #math/plan 계획, #math/plan/<달> 달 상세, #math/skills 개념, #math/skills/<개념 ID> 개념 상세, #math/kit 자료, #math/books 전집, #math/clips 영상 목록.
 import { LEVELS, HOWS, DAYS, KIT, allObs, skillState, current, weekAt, doneKey, startMonday, gateCheck, todayPlays, nextPlay, atKey, dueSkills, review, volSrc } from './math.js';
 import { esc } from './edu-view.js';
 
@@ -7,7 +7,7 @@ const crumb = (href, up, title, desc) => `<a class="back" href="${href}">‹ ${u
 const DAY_KO = { mon: '월', tue: '화', wed: '수', thu: '목', fri: '금', sat: '토', sun: '일' };
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // 월요일부터 보인다
 const TABS = [['', '계획'], ['skills', '개념'], ['kit', '자료']]; // 계획 = 한 화면(달, 주, 요일 카드)
-const nav = (tab, series) => `<nav class="mnav">${[...TABS, ...(series ? [['books', series.name]] : [])].map(([k, l]) => `<a href="#math${k && `/${k}`}"${k === tab ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+const nav = (tab, math) => `<nav class="mnav">${[...TABS, ...(math.series ? [['books', math.series.name]] : []), ...(math.clips ? [['clips', math.clips.name]] : [])].map(([k, l]) => `<a href="#math${k && `/${k}`}"${k === tab ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 const dot = d => esc(d).replaceAll('-', '.');
 const span = r => !r ? '' : r[0] === r[1] ? `${r[0]}` : `${r[0]}~${r[1]}`;
 
@@ -29,7 +29,18 @@ const asks = list => list?.length ? `<ul>${list.map(q => `<li>${esc(q)}</li>`).j
 // 준비물 줄. 보유·대여로 표시한 교구는 대체물을 보이지 않는다. own = progress.math.kit
 // 영상 제목의 링크: 자료에 확인한 주소(videoLinks)가 있으면 그 영상, 없으면 유튜브에서 찾기.
 // 한국어판(videoKo)이 있으면 영어 링크 뒤에 한국어 제목 링크를 붙인다.
-const videoLink = (math, v, from = 'Numberblocks') => { const url = math.videoLinks?.[v]; const ko = math.videoKo?.[v]; return `<a href="${esc(url ?? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${from} ${v}`)}`)}" target="_blank" rel="noopener">${esc(v)}${url ? ' ↗' : ' <small>유튜브에서 찾기 ↗</small>'}</a>${ko ? ` <a class="vko" href="${esc(ko[1])}" target="_blank" rel="noopener"><small>한국어</small> ${esc(ko[0])} ↗</a>` : ''}`; };
+// 영상 길이(videoSecs, 초)를 분으로. 모르면 빈 글자
+const vmin = (math, url) => { const s = math.videoSecs?.[url?.split('v=')[1]]; return s ? ` <small>${Math.max(1, Math.round(s / 60))}분</small>` : ''; };
+const videoLink = (math, v, from = 'Numberblocks') => { const url = math.videoLinks?.[v]; const ko = math.videoKo?.[v]; return `<a href="${esc(url ?? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${from} ${v}`)}`)}" target="_blank" rel="noopener">${esc(v)}${url ? ' ↗' : ' <small>유튜브에서 찾기 ↗</small>'}</a>${vmin(math, url)}${ko ? ` <a class="vko" href="${esc(ko[1])}" target="_blank" rel="noopener"><small>한국어</small> ${esc(ko[0])} ↗</a>${vmin(math, ko[1])}` : ''}`; };
+// 전집의 권과 주제가 맞는 한국어 영상(series.videos). skip = 같은 카드에 이미 있는 영상의 주소
+const volVideo = (math, n, skip = []) => { const [t, url, what, near] = math.series?.videos?.[n] ?? []; return !url || skip.includes(url) ? '' : `<a class="vko" href="${esc(url)}" target="_blank" rel="noopener">${esc(t)} ↗</a>${vmin(math, url)} <small>· ${esc(what)}${near ? ' · 가까운 주제' : ''}</small>`; };
+// 영상 한 줄: 봤는지 체크, 이름, 링크. 체크는 자료 화면과 같은 기록(progress.math.seen)이고 영상마다 하나라 같은 영상은 어디서나 함께 켜진다
+const vidLine = (key, link, seen = {}) => `<div class="vline"><label><input type="checkbox" data-mseen="${esc(key)}" aria-label="${esc(key)} 봤음"${seen[key] ? ' checked' : ''}>Numberblocks</label> · ${link}</div>`;
+// 영상의 기록 이름: 한국어판(videoKo)에 있으면 그 영어 제목, 없으면 한국어 제목
+const seenKey = (math, t, url) => Object.entries(math.videoKo ?? {}).find(([, k]) => k[1] === url)?.[0] ?? t;
+const volKey = (math, n) => seenKey(math, ...math.series.videos[n]);
+// 영상 목록(math.clips)을 단계마다 [{ n, sub, list: [{ no, t, en, id, url, what, key }] }]로
+const clipLevels = math => math.clips.levels.map(l => ({ ...l, list: l.list.map(([t, en, id, what], i) => { const url = `https://www.youtube.com/watch?v=${id}`; return { no: i + 1, t, en, id, url, what, key: seenKey(math, t, url) }; }) }));
 const has = st => st === 'have' || st === 'rent';
 // 교구 상태: 자료의 기본값 위에 앱에서 고른 값(progress.math.kit)
 // 그 달의 보드게임: months[].games([이름, 익히는 것, 교육자료의 키]). 키가 있으면 교육자료의 게임 화면으로 잇는다
@@ -83,7 +94,8 @@ export function mathSummary(math, progress, today) {
   if (!cur) return [];
   const obs = allObs(math, progress.math), basic = math.skills.filter(s => !s.stretch);
   return [{ key: 'math', name: `${cur.month.m}월 ${cur.week.n}주 · ${cur.month.num}`, status: `혼자 ${basic.filter(s => skillState(s.id, obs).level >= 3).length}/${basic.length}` },
-    ...(math.series ? [{ key: 'math', name: math.series.name, status: `읽은 권 ${math.series.vols.filter(v => progress.math?.read?.[v[0]]).length}/${math.series.vols.length}` }] : [])]; // 전집(수학특공대)도 한 줄
+    ...(math.series ? [{ key: 'math', name: math.series.name, status: `읽은 권 ${math.series.vols.filter(v => progress.math?.read?.[v[0]]).length}/${math.series.vols.length}` }] : []),
+    ...(math.clips ? [clipLevels(math).flatMap(l => l.list)].map(all => ({ key: 'math', name: math.clips.name, status: `본 영상 ${all.filter(c => progress.math?.seen?.[c.key]).length}/${all.length}` })) : [])]; // 전집(수학특공대)도 한 줄
 }
 
 // 연간 표 교육 줄의 수학 막대(영어 프로그램 막대와 같은 모양): 분기마다 한 칸. 자료의 해(math.year)에만 나온다.
@@ -115,8 +127,8 @@ export function renderMath(math, progress, path = '', ui = {}, today = '') {
     const vids = math.months.flatMap(m => (m.videos ?? []).map(v => `<label class="mkrow"><b>${videoLink(math, v)}</b><small>${m.m}월</small><span>제목만 확인. 내용은 먼저 보고 정한다</span><span class="check"><input type="checkbox" data-mseen="${esc(v)}"${mp.seen?.[v] ? ' checked' : ''}> 봄</span></label>`)).join('');
     // 노래(months[].songs): 수 세기 노래. 영상과 같은 주소 표(videoLinks)와 본 것 체크(seen)를 쓴다
     const songs = math.months.flatMap(m => (m.songs ?? []).map(v => `<label class="mkrow"><b>${videoLink(math, v, 'Super Simple Songs')}</b><small>${m.m}월</small><span>2~4분 노래. 내용은 먼저 보고 정한다</span><span class="check"><input type="checkbox" data-mseen="${esc(v)}"${mp.seen?.[v] ? ' checked' : ''}> 봄</span></label>`)).join('');
-    return { bar: crumb('#edu', '교육', '수학', now), html: nav('kit', math.series) + `<h2 class="mh2">교구</h2><p class="mnote">처음에는 모두 미확인이다. 보유나 대여로 표시하면 놀이의 준비물에서 대체물이 사라진다.</p>${tiers}`
-      + series + (books ? `<h2 class="mh2">워크북과 다른 전집</h2><section class="marea">${books}</section>` : '') + (vids ? `<h2 class="mh2">영상 <small>넘버블럭스</small></h2><section class="marea">${vids}</section>` : '') + (songs ? `<h2 class="mh2">노래 <small>Super Simple Songs</small></h2><section class="marea">${songs}</section>` : '') };
+    return { bar: crumb('#edu', '교육', '수학', now), html: nav('kit', math) + `<h2 class="mh2">교구</h2><p class="mnote">처음에는 모두 미확인이다. 보유나 대여로 표시하면 놀이의 준비물에서 대체물이 사라진다.</p>${tiers}`
+      + series + (books ? `<h2 class="mh2">워크북과 다른 전집</h2><section class="marea">${books}</section>` : '') + (vids ? `<h2 class="mh2">영상 <small>Numberblocks</small></h2>${math.clips ? `<p class="mnote">단계별 전체 목록은 <a href="#math/clips">${esc(math.clips.name)} 화면 ›</a></p>` : ''}<section class="marea">${vids}</section>` : '') + (songs ? `<h2 class="mh2">노래 <small>Super Simple Songs</small></h2><section class="marea">${songs}</section>` : '') };
   }
 
   // 돌아보기: #math/skills/review/<m달 | q분기>. 기간을 고르지 않으면 마지막으로 기록한 달(없으면 지금 하는 달).
@@ -156,20 +168,33 @@ export function renderMath(math, progress, path = '', ui = {}, today = '') {
       .map(([a, list]) => [think(a.key), `<section class="marea"><h2><i class="mcode${think(a.key) ? ' think' : ''}">${String.fromCharCode(65 + math.areas.indexOf(a))}</i>${esc(a.name)} <span>${list.length}</span></h2><div class="msks">${list.map(row).join('')}</div></section>`]);
     const grp = (t, name, sub) => { const mine = secs0.filter(([x]) => x === t); return mine.length ? `<section class="mgrp${t ? ' think' : ''}"><h2 class="mgh">${name}<small>${sub}</small></h2>${mine.map(([, h]) => h).join('')}</section>` : ''; };
     const secs = grp(false, '수와 연산', '놀이 · 틈틈이 숫자 쓰기') + grp(true, '사고력', '도형, 규칙, 측정, 자료');
-    return { bar: crumb('#edu', '교육', '수학', now), html: nav('skills', math.series) + `<nav class="units minor"><span>골라 보기</span>${filters.map(([k, l]) => `<button type="button" data-mfilter="${k}"${k === f ? ' class="on"' : ''}>${l}</button>`).join('')}<button type="button" data-mgo="#math/skills/review">돌아보기 ›</button></nav>${legend}${secs || '<p class="empty">해당하는 개념이 없다</p>'}` };
+    return { bar: crumb('#edu', '교육', '수학', now), html: nav('skills', math) + `<nav class="units minor"><span>골라 보기</span>${filters.map(([k, l]) => `<button type="button" data-mfilter="${k}"${k === f ? ' class="on"' : ''}>${l}</button>`).join('')}<button type="button" data-mgo="#math/skills/review">돌아보기 ›</button></nav>${legend}${secs || '<p class="empty">해당하는 개념이 없다</p>'}` };
   }
 
   // 전집 화면(#math/books): 달마다 그 달의 권 카드와 읽음 체크. 영어의 잉글리시 에그 상세와 같은 구성(머리 카드, 안내, 달마다 카드).
   if (tab === 'books' && math.series) {
     const sr = math.series, rd = mp.read ?? {}, n = sr.vols.filter(v => rd[v[0]]).length;
-    const card = ([no, t, area, topic]) => `<div class="dc${rd[no] ? ' done' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-mread="${no}"${rd[no] ? ' checked' : ''}>${no}권</span>${rd[no] ? `<em>${+rd[no].slice(5, 7)}.${+rd[no].slice(8)} 읽음</em>` : ''}</label>${volCover(sr, no)}<b class="mdt">${esc(t)}</b><span class="mvtag"><span class="chip ver">${esc(area)}</span>${esc(topic ?? '')}</span></div>`;
+    const card = ([no, t, area, topic]) => `<div class="dc${rd[no] ? ' done' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-mread="${no}"${rd[no] ? ' checked' : ''}>${no}권</span>${rd[no] ? `<em>${+rd[no].slice(5, 7)}.${+rd[no].slice(8)} 읽음</em>` : ''}</label>${volCover(sr, no)}<b class="mdt">${esc(t)}</b><span class="mvtag"><span class="chip ver">${esc(area)}</span>${esc(topic ?? '')}</span>${sr.videos?.[no] ? `<div class="msong">${vidLine(volKey(math, no), volVideo(math, no), mp.seen)}</div>` : ''}</div>`;
     const group = (h, sub, nums, on) => { const vs = nums.map(x => sr.vols.find(v => v[0] === x)).filter(Boolean); return vs.length ? `<h3 class="gh">${h}${on ? '<span class="chip pg">지금</span>' : ''}<span>${esc(sub)} · ${vs.filter(v => rd[v[0]]).length}/${vs.length}</span></h3>${vs.map(card).join('')}` : ''; };
     const placed = new Set(math.months.flatMap(m => m.vols ?? []));
     return {
       bar: crumb('#math', '수학', sr.name, `${sr.brand ?? ''} · 본책 ${sr.vols.length}권`),
-      html: nav('books', sr) + `<div class="dtop">${head(sr.name, `읽은 권 ${n}/${sr.vols.length}`, n, sr.vols.length, `이번 달 <b>${cur.month.m}월 · ${(cur.month.vols ?? []).length}권</b>`)}`
+      html: nav('books', math) + `<div class="dtop">${head(sr.name, `읽은 권 ${n}/${sr.vols.length}`, n, sr.vols.length, `이번 달 <b>${cur.month.m}월 · ${(cur.month.vols ?? []).length}권</b>`)}`
         + `<div class="dpanel"><div class="uinfo"><span>${esc(sr.note ?? '')}</span>${sr.kit?.length ? `<span><b>함께 오는 교구</b> ${esc(sr.kit.join(' / '))}</span>` : ''}<span>달은 권의 주제를 그 달의 개념에 맞춰 고른 것이다. 읽은 기록은 개념의 Level을 바꾸지 않는다.</span></div></div></div>`
         + `<div class="unit mbk">${math.months.map(m => group(`${m.m}월`, m.num, m.vols ?? [], m === cur.month)).join('')}${group('달 미정', '어느 달에도 넣지 않은 권', sr.vols.map(v => v[0]).filter(x => !placed.has(x)))}</div>`,
+    };
+  }
+
+  // 영상 목록 화면(#math/clips): 단계마다 영상 카드와 봤음 체크. 전집 화면과 같은 구성. 체크는 놀이 카드, 전집, 자료 화면과 같은 기록이다
+  if (tab === 'clips' && math.clips) {
+    const cl = math.clips, levels = clipLevels(math), all = levels.flatMap(l => l.list), on = c => mp.seen?.[c.key], n = all.filter(on).length, next = all.find(c => !on(c));
+    const vols = c => Object.entries(math.series?.videos ?? {}).filter(([, v]) => v[1] === c.url).map(([no]) => no);
+    const card = c => { const at = on(c), vs = vols(c), link = `href="${esc(c.url)}" target="_blank" rel="noopener"`;
+      return `<div class="dc${at ? ' done' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-mseen="${esc(c.key)}" aria-label="${esc(c.t)} 봤음"${at ? ' checked' : ''}>${c.no}</span>${typeof at === 'string' ? `<em>${+at.slice(5, 7)}.${+at.slice(8)} 봄</em>` : ''}</label><a ${link} tabindex="-1" aria-hidden="true"><img class="cv" src="https://i.ytimg.com/vi/${esc(c.id)}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></a><b class="mdt"><a ${link}>${esc(c.t)} ↗</a>${vmin(math, c.url)}</b><span class="mvtag">${esc(c.what)}</span><span class="mvtag">${esc(c.en)}${vs.length ? ` · ${esc(math.series.name)} ${vs.join(', ')}권` : ''}</span></div>`; };
+    return {
+      bar: crumb('#math', '수학', cl.name, `${cl.brand ?? ''} · ${all.length}편`),
+      html: nav('clips', math) + `<div class="dtop">${head(cl.name, `본 영상 ${n}/${all.length}`, n, all.length, next ? `다음 <b>Level ${levels.find(l => l.list.includes(next)).n} · ${esc(next.t)}</b>` : '')}<div class="dpanel"><div class="uinfo"><span>${esc(cl.note ?? '')}</span></div></div></div>`
+        + `<div class="unit mbk mclip">${levels.map(l => `<h3 class="gh">Level ${l.n}<span>${esc(l.sub)} · ${l.list.filter(on).length}/${l.list.length}</span></h3>${l.list.map(card).join('')}`).join('')}</div>`,
     };
   }
 
@@ -199,24 +224,27 @@ export function renderMath(math, progress, path = '', ui = {}, today = '') {
     const playSkill = x => `<span class="mskill"><a href="#math/skills/${esc(x.skill)}">${code(skill(x.skill))}<b>${esc(skill(x.skill).name)}</b></a><button type="button" class="mlvb" data-mobs="${esc(x.skill)}" data-range="${esc((x.range ?? []).join(','))}" title="관찰 기록하기">${lv(st(x.skill))}</button></span>`;
     const mins = /^\d+분$/.test(more[0] ?? '') ? `${CLOCK}${esc(more[0])}` : ''; // 걸리는 시간(그 요일 루틴의 것)
     const grp = !ps.length ? '' : think(skill(ps[0].skill)?.area) ? ' gthink' : ' gnum'; // 놀이 카드의 색: 수와 연산(청록) / 사고력(보라). 개념 화면의 묶음과 같다
-    const body = ps.length ? ps.map(x => `<b class="mdt">${esc(x.title)}${mins || x.range ? `<small>${[mins, x.range && `수 범위 ${span(x.range)}`].filter(Boolean).join(' · ')}</small>` : ''}</b>${playSkill(x)}${rows([['읽을 책', volChecks(math, x.vols, mp.read)], ['활동지', x.vols?.length && '책을 읽은 자리에서 그 책의 활동지를 한다(책 뒤쪽 활동, 놀이 활동북의 같은 주제 쪽).'], ['준비물', esc(x.need)], ['방법', esc(x.how)], ['물을 말', asks(x.ask)], ['볼 것', esc(x.see)], ['쉽게', esc(x.easy)], ['어렵게', esc(x.hard)]])}${noted(x) && `<footer>${noted(x)}</footer>`}`).join('')
+    const song = weekSong(math, sel, w), songRow = ['노래', song.day === day && videoLink(math, song.title, 'Super Simple Songs')];
+    // 영상은 주제가 맞는 놀이(plays[].videos)와 책(series.videos)에 붙인다. 한 줄에 하나
+    const vidRow = x => { const own = x.videos ?? [], kos = own.map(v => math.videoKo?.[v]?.[1]); return ['영상', [...own.map(v => vidLine(v, videoLink(math, v), mp.seen)), ...(x.vols ?? []).map(n => { const l = volVideo(math, n, kos); return l && vidLine(volKey(math, n), l, mp.seen); })].join('')]; };
+    const body = ps.length ? ps.map((x, i) => `<b class="mdt">${esc(x.title)}${mins || x.range ? `<small>${[mins, x.range && `수 범위 ${span(x.range)}`].filter(Boolean).join(' · ')}</small>` : ''}</b>${playSkill(x)}${rows([['읽을 책', volChecks(math, x.vols, mp.read)], ['활동지', x.vols?.length && '책을 읽은 자리에서 그 책의 활동지를 한다(책 뒤쪽 활동, 놀이 활동북의 같은 주제 쪽).'], ['준비물', esc(x.need)], ['방법', esc(x.how)], ['물을 말', asks(x.ask)], ['볼 것', esc(x.see)], ['쉽게', esc(x.easy)], ['어렵게', esc(x.hard)], !i ? songRow : [], vidRow(x)])}${noted(x) && `<footer>${noted(x)}</footer>`}`).join('')
       : `<b class="mdt">${esc(name)}${more.length ? `<small>${/^\d+분$/.test(more[0]) ? CLOCK : ''}${esc(more.join(' · '))}</small>` : ''}</b>` + rows([
         ['보드게임', day === 'sat' && gameList(sel)], ['생활 수학', (day === 'sat' || day === 'sun') && asks(sel.life)],
+        songRow,
       ]);
-    const song = weekSong(math, sel, w), vids = ps.flatMap(x => x.videos ?? []), tune = (song.day === day ? `<span class="msong">노래 ${videoLink(math, song.title, 'Super Simple Songs')}</span>` : '') + (vids.length ? `<span class="msong">영상 ${vids.map(v => videoLink(math, v)).join(', ')}</span>` : ''); // 영상은 주제가 맞는 놀이에 붙인다(plays[].videos)
-    return `<div class="dc${grp}${on ? ' done' : ''}${now ? ' next' : ''}${k === focus ? ' focus' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-mdone="${k}"${on ? ' checked' : ''}>${DAY_KO[day]}요일</span>${on ? `<em>${+on.slice(5, 7)}.${+on.slice(8)} 완료</em>` : ''}${now ? '<b class="badge">오늘</b>' : k === todo?.key ? '<b class="badge">다음</b>' : ''}</label>${body}${tune}</div>`;
+    return `<div class="dc${grp}${on ? ' done' : ''}${now ? ' next' : ''}${k === focus ? ' focus' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-mdone="${k}"${on ? ' checked' : ''}>${DAY_KO[day]}요일</span>${on ? `<em>${+on.slice(5, 7)}.${+on.slice(8)} 완료</em>` : ''}${now ? '<b class="badge">오늘</b>' : k === todo?.key ? '<b class="badge">다음</b>' : ''}</label>${body}</div>`;
   };
   const weeks = sel.weeks.map(w => { const at = atKey(sel.m, w.n), on = at === cur.at; return `<section class="mweek${on ? ' now' : ''}"><h2>${w.n}주${on ? todayDay && '<span class="chip pg">지금</span>' : `<button type="button" data-mat="${at}">이 주부터 하기</button>`}</h2><div class="unit mwk">${WEEK.map(d => dayCard(w, at, DAYS[d])).join('')}</div></section>`; }).join('');
   const [dn, total] = count(sel);
   const goals = math.goals?.length ? `<details class="mgoals"><summary>연간 목표 (가정 목표이고 연령별 성취 기준이 아니다)</summary><table><tr><th>영역</th><th>항목</th><th>기본</th><th>심화</th></tr>${math.goals.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></details>` : '';
   return {
     bar: crumb('#edu', '교육', '수학', now),
-    html: nav('', math.series) + `<div class="dtop">${head(`${sel.m}월`, `${dn}/${total}일`, dn, total, `<b>${esc(sel.num)}</b> · ${esc(sel.think)}${!isCur ? '' : todayDay ? `<br>지금 <b>${cur.week.n}주</b>` : `<br><b>${+startMonday(math).slice(5, 7)}월 ${+startMonday(math).slice(8)}일</b> 시작`}`)}`
+    html: nav('', math) + `<div class="dtop">${head(`${sel.m}월`, `${dn}/${total}일`, dn, total, `<b>${esc(sel.num)}</b> · ${esc(sel.think)}${!isCur ? '' : todayDay ? `<br>지금 <b>${cur.week.n}주</b>` : `<br><b>${+startMonday(math).slice(5, 7)}월 ${+startMonday(math).slice(8)}일</b> 시작`}`)}`
       + `<div class="dpanel"><nav class="units" aria-label="달">${months}</nav>${q ? `<div class="uinfo"><span><b>${q.n}분기 목표</b> ${esc(q.num)} · ${esc(q.think)}</span><span><b>${q.n}분기 점검</b> ${esc(q.check)}</span></div>` : ''}</div></div>`
       // 그 달의 정보는 카카오 잉글리시 상세처럼 3단(준비, 책·영상·놀이, 생활과 심화)
       + '<article class="mmd"><div class="learn mlearn">' + [
         ['준비', [['선행 개념', (sel.pre ?? []).map(id => skillLink(skill(id), st(id))).join('')], ['준비물', `${kitLine(math, sel.kit, kitOwn(math, mp))}<a href="#math/kit">자료 ›</a>`], ['이전 개념 복습', esc(sel.review)]]],
-        ['책, 영상, 놀이', [['수학동화 주제', !sel.vols?.length && esc((sel.read ?? []).join(', '))], [esc(math.series?.name ?? ''), sel.vols?.length && `${sel.vols.map(n => math.series?.vols.find(v => v[0] === n)).filter(Boolean).map(([n, t]) => `<span class="mvt${mp.read?.[n] ? ' on' : ''}"><i>${n}</i>${esc(t)}</span>`).join('')}`], ['영상', sel.videos?.length && `${sel.videos.map(v => videoLink(math, v)).join(', ')} <small>넘버블럭스. 내용은 먼저 보고 확인</small>`], ['노래', sel.songs?.length && `${sel.songs.map(v => videoLink(math, v, 'Super Simple Songs')).join(', ')} <small>Super Simple Songs. 2~4분</small>`], ['보드게임', gameList(sel)]]],
+        ['책, 영상, 놀이', [['수학동화 주제', !sel.vols?.length && esc((sel.read ?? []).join(', '))], [esc(math.series?.name ?? ''), sel.vols?.length && `${sel.vols.map(n => math.series?.vols.find(v => v[0] === n)).filter(Boolean).map(([n, t]) => `<span class="mvt${mp.read?.[n] ? ' on' : ''}"><i>${n}</i>${esc(t)}</span>`).join('')}`], ['영상', sel.videos?.length && `${sel.videos.map(v => videoLink(math, v)).join(', ')} <small>Numberblocks. 내용은 먼저 보고 확인</small>`], ['노래', sel.songs?.length && `${sel.songs.map(v => videoLink(math, v, 'Super Simple Songs')).join(', ')} <small>Super Simple Songs. 2~4분</small>`], ['보드게임', gameList(sel)]]],
         ['틈틈이, 생활과 심화', [['숫자 쓰기', writeRow], ['워크북', '요일을 정하지 않고 틈틈이 1~2쪽. 이미 혼자 하는 개념의 쪽은 풀지 않는다.'], ['생활 수학', asks(sel.life)], ['심화', esc(sel.stretch)], ['참고', esc(sel.note)]]],
       ].filter(([, list]) => list.some(([, v]) => v)).map(([h, list]) => `<section class="keyx"><h3>${h}</h3>${rows(list)}</section>`).join('') + '</div>'
       + weeks + `<section class="mgate"><h2>다음 단계 진행 기준</h2><p>${esc(sel.gateNote)}</p><ul>${gateList(sel)}</ul>${sel.fallback ? `<p><b>닿지 못하면</b> ${esc(sel.fallback)}</p>` : ''}</section></article>`

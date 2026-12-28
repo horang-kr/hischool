@@ -214,11 +214,11 @@ a.bar { text-decoration: none; }
   /* 탭은 아래 고정. 켜진 탭 = 연한 주황 */
   .tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-    margin: 0; gap: 8px; border-radius: 0;
+    margin: 0; gap: 2px; border-radius: 0;
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
     background: var(--surface); border-top: 1px solid var(--line);
   }
-  .tabs button { flex: 1; padding: 12px; font-size: 15px; border-radius: 14px; }
+  .tabs button { flex: auto; padding: 12px 0; font-size: 14px; border-radius: 14px; }
   .tabs button.on { background: var(--accent-tint); color: var(--health-fg); box-shadow: none; }
   main { padding: 16px 14px; }
   .foot { padding-bottom: 96px; }
@@ -681,6 +681,9 @@ body.subview .topbar .year-nav, body.subview #add-btn { display: none; }
 .bkx li + li { margin-top: 3px; }
 .bkx li::marker { color: var(--c-dot); }
 .bkx mark { white-space: nowrap; }
+.bkx .story { line-height: 1.6; }
+.bkx .story p { margin: 0; }
+.bkx .story p + p { margin-top: 6px; }
 .task { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .task.done { color: var(--muted); text-decoration: line-through; }
 .task.done .chip, .task.done .tool { opacity: .55; }
@@ -1199,9 +1202,14 @@ body[data-view="math"] dd ul { margin: 0; padding-left: 18px; }
 /* 전집 화면(#math/books)의 권 카드와, 한 화면의 이 달 권 이름표 */
 .mbk .mdt { font-size: 15px; }
 .mbk .cv { width: 88px; height: 100px; } /* 수학특공대 표지 */
+.mclip .cv { width: 144px; height: 81px; } /* 영상 그림 16:9 */
+.mclip .mdt a { color: inherit; text-decoration: none; }
+.mclip .mdt a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mbk .gh .chip { margin-left: 8px; vertical-align: 2px; }
 .mweek h2 .chip.pg, .mbk .gh .chip.pg { background: var(--accent); color: #fff; } /* 지금 */
 .msong { font-size: 13px; color: var(--muted); }
+.mwk .dc dd a, .msong a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; } /* 카드 안의 링크는 본문 색 */
+.mwk .dc dd a:hover, .msong a:hover { text-decoration-color: currentColor; }
 .mvlink { font-size: 13px; font-weight: 700; color: var(--c-fg); }
 .mvtag { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .mvt { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
@@ -1209,9 +1217,12 @@ body[data-view="math"] dd ul { margin: 0; padding-left: 18px; }
 .mvt.on { color: var(--muted); text-decoration: line-through; }
 .mvols { display: grid; gap: 6px; }
 .mvol { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 14px; cursor: pointer; }
-.mvol input { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid var(--check-off); border-radius: 50%; background: var(--surface) center / 14px no-repeat; cursor: pointer; }
-.mvol input:checked { border-color: var(--done); background-color: var(--done); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.2l2.6 2.6L11 4.4' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-.mvol input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.mvol, .vline) input { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid var(--check-off); border-radius: 50%; background: var(--surface) center / 14px no-repeat; cursor: pointer; }
+:is(.mvol, .vline) input:checked { border-color: var(--done); background-color: var(--done); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.2l2.6 2.6L11 4.4' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+:is(.mvol, .vline) input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vline input { width: 18px; height: 18px; margin-right: 6px; background-size: 11px; vertical-align: -4px; }
+.vline label { cursor: pointer; }
+.vline + .vline { margin-top: 5px; }
 .mvol i { font-style: normal; font-size: 12px; font-weight: 700; text-align: center; color: var(--c-fg); background: var(--c-bg); border-radius: 999px; padding: 2px 8px; margin-right: 6px; }
 .mvol b { font-weight: 700; min-width: 0; }
 .mvol small { font-size: 12px; color: var(--muted); white-space: nowrap; }

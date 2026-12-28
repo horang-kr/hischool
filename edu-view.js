@@ -47,7 +47,7 @@ function renderGames(games, count, gone, wish) {
 }
 
 // 책 상세 (#library/<책 키>). info = data/books-info.js의 그 책(없을 수 있다). areas = 이 책을 쓰는 영어 루틴 영역 [{ key, name }].
-// gone = 처분한 날짜(없으면 가진 책). buy = { from: 구입처, price: 가격(원), at: 구매시기(YYYY-MM) }.
+// gone = 처분한 날짜(없으면 가진 책). buy = { from: 구입처, price: 가격(원), at: 구매시기(YYYY-MM) }. 앱에서 적은 값이 먼저이고, 없으면 자료의 book.buy.
 export function renderBook(b, info = {}, areas = [], gone = '', buy = {}, solved = {}) {
   const game = isGame(b), wb = b.group === 'wb' && b.tags?.length, fin = wbDone(b, solved);
   const tags = b.tags?.length ? `<div class="btags">${b.tags.map(t => `<span class="chip ${LEVEL[t] || 'ver'}">${esc(t)}</span>`).join('')}</div>` : '';
@@ -286,7 +286,8 @@ export function renderEgg(p, done, today, short, eterm) {
   const card = w => {
     const key = eggKey(term.key, w.n), at = done[key], cur = w.n === focus.n;
     const sub = w.sub ? `<p class="sub">${esc(w.sub)}${w.subUnsure ? ' <small>(확인 필요)</small>' : ''}</p>` : '';
-    const notes = w.words ? `<dl class="bkx"><dt>단어</dt><dd class="wds">${w.words.map(x => `<span>${esc(x)}</span>`).join('')}</dd><dt>표현</dt><dd><ul>${w.expr.map(e => `<li>${swap(e)}</li>`).join('')}</ul></dd></dl>` : '';
+    const text = w.text ? `<dt>본문</dt><dd class="story">${w.text.map(t => `<p>${esc(t)}</p>`).join('')}</dd>` : '';
+    const notes = w.words ? `<dl class="bkx"><dt>단어</dt><dd class="wds">${w.words.map(x => `<span>${esc(x)}</span>`).join('')}</dd><dt>표현</dt><dd><ul>${w.expr.map(e => `<li>${swap(e)}</li>`).join('')}</ul></dd>${text}</dl>` : '';
     const [plv, plus, unsure] = w.plus;
     return `<div class="dc${cur ? ' next' : ''}${at ? ' done' : ''}"><label class="dl wkc"><span class="wkn"><input type="checkbox" data-check="${key}"${at ? ' checked' : ''}>${w.n}주</span>${w.date ? `<em>${classDay(w.date)}</em>` : ''}${cur ? `<b class="badge">${focus.label}</b>` : ''}</label>`
       + `<div class="bk${notes ? ' bkn' : ''}"><div class="bkh">${cover(w.cover)}<div><span class="chip st-${lv}">${esc(term.label)}</span> <b class="bt">${esc(w.story)}</b>${sub}</div></div>${notes}</div>`

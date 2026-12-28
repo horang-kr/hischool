@@ -14,7 +14,7 @@ export function renderSitemap({ programs = {}, math, goals, hangul, art, books =
     ['건강', '#health', '성장 기록과 곡선', [['검진·접종', '#health/checks'], ['아픈 기록', '#health/sick'], ['시력·치아', '#health/care'], ['병원용 요약', '#health/summary']]],
     ['교육', '#edu', '과목 카드와 주 담당', [['영어', '#en'], math && ['수학', '#math'], hangul && ['한글', '#ko'], art && ['미술', '#art'], Object.values(programs).some(p => p.subj === 'pe') && ['체육', '#pe']]],
     ['영어', '#en', '프로그램 진도표', [prog('kakao'), prog('egg'), prog('littlebee'), prog('glendoman'), prog('sight'), prog('laugh'), ['단어장', '#words'], ['사이트워드 단어장', '#words/sight'], goals && ['영어 루틴', '#goals']]],
-    math && ['수학', '#math', '달마다 놀이와 루틴', [['계획', '#math/plan'], ['개념', '#math/skills'], ['수학특공대', '#math/books'], ['자료', '#math/kit']]],
+    math && ['수학', '#math', '달마다 놀이와 루틴', [['계획', '#math/plan'], ['개념', '#math/skills'], ['수학특공대', '#math/books'], math.clips && [math.clips.name, '#math/clips'], ['자료', '#math/kit']]],
     hangul && ['한글', '#ko', '글자 진도표'],
     art && ['미술', '#art', '가진 교구로 하는 놀이'],
     Object.values(programs).some(p => p.subj === 'pe') && ['체육', '#pe', '체육 수업', Object.values(programs).filter(p => p.subj === 'pe').map(p => prog(p.key))],

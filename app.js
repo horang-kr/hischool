@@ -35,7 +35,7 @@ const art = data.art; // 미술(data/art.js). 없으면 미술 화면이 열리�
 const hangul = data.hangul; // 한글 연계표(data/hangul.js). 없으면 한글 화면이 열리지 않는다
 
 // 그 화면이 어느 탭에 드는가
-const navOf = v => ['today', 'plan', 'health'].includes(v) ? v : ['edu', 'en', 'words', 'goals', 'math', 'ko', 'art', 'pe'].includes(v) || programs[v] ? 'edu' : 'more';
+const navOf = v => ['today', 'plan', 'health', 'library'].includes(v) ? v : ['edu', 'en', 'words', 'goals', 'math', 'ko', 'art', 'pe'].includes(v) || programs[v] ? 'edu' : 'more';
 
 const today = new Date();
 const todayStr = ymd(today.getFullYear(), today.getMonth(), today.getDate());
@@ -89,7 +89,7 @@ function render() {
   const sub = SUBS.includes(state.view) || !!book;
   document.body.classList.toggle('subview', sub); // 진도표에서는 위 막대 대신 #subbar가 보인다
   if (sub) {
-    const v = book ? renderBook(book, bookInfo[book.key] ?? (book.memo ? { note: book.memo } : undefined), (goals?.areas ?? []).filter(a => a.books?.includes(book.key)), gone()[book.key], state.progress.buy?.[book.key], state.progress.solved)
+    const v = book ? renderBook(book, bookInfo[book.key] ?? (book.memo ? { note: book.memo } : undefined), (goals?.areas ?? []).filter(a => a.books?.includes(book.key)), gone()[book.key], state.progress.buy?.[book.key] ?? book.buy, state.progress.solved)
       : state.view === 'edu' ? renderEdu(programList(programs, state.progress, todayStr), Object.fromEntries(SUBJECTS.map(s => [s.key, OWNER_LABEL[state.settings.owners[s.key]]])), { math: mathSummary(math, state.progress, todayStr), ko: koSummary(hangul, state.progress), art: artSummary(art) })
       : state.view === 'math' ? renderMath(math, state.progress, location.hash.slice(1).split('/').slice(1).join('/'), { day: state.mday, filter: state.mfilter, gate: state.mgate }, todayStr)
       : state.view === 'art' ? renderArt(art)
@@ -109,7 +109,7 @@ function render() {
     return;
   }
   if (state.view === 'today') { $('#main').innerHTML = renderToday(todayPlan({ programs, math, hangul, books: books(), keep: lateChecked, progress: state.progress, items: state.items.filter(i => activeCategories().some(c => c.key === i.category)) }, todayStr), todayStr, healthWeekCard(data.health, state.progress, state.settings.child, todayStr)); return; }
-  if (state.view === 'more') { $('#main').innerHTML = renderMore([['#activity', '체험', `다녀온 곳 ${activities().filter(i => i.done).length}`], ['#daycare', '어린이집', '행사와 부모 일정'], ['#library', '교육자료', `보유 도서 ${books().filter(b => !gone()[b.key] && b.group !== 'game').length}`], ['#notes', '메모', `${state.notes.length}개`], ['#sitemap', '사이트맵', '모든 화면 한눈에']]); return; }
+  if (state.view === 'more') { $('#main').innerHTML = renderMore([['#activity', '체험', `다녀온 곳 ${activities().filter(i => i.done).length}`], ['#daycare', '어린이집', '행사와 부모 일정'], ['#notes', '메모', `${state.notes.length}개`], ['#sitemap', '사이트맵', '모든 화면 한눈에']]); return; }
   $('#main').innerHTML = state.tab === 'plan' ? renderPlanTabs() + renderPlanBody() : state.tab === 'library' ? renderLibrary(books(), gone(), state.progress.wish, state.progress.solved) : renderNotes();
 }
 

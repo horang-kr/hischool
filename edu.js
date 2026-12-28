@@ -129,7 +129,7 @@ export function beeStat(p, done) {
 // 한 주에 한 권 읽는 책 묶음(사이트워드 스토리북, 래프어랏 파닉스). 자료 모양이 같아 함수를 같이 쓴다.
 export const BOOK_SERIES = ['sight', 'laugh'];
 // 사이트워드 스토리북: 단계의 권 목록. n = 단계 안의 순서(진도 키), no = 책에 적힌 번호(Level B는 26번부터). 한 주에 한 권, 권 n의 주(월요일) = 단계 시작 + (n-1)주.
-export const sightBooks = level => level.books.map(([word, title], i) => ({ n: i + 1, no: (level.first ?? 1) + i, word, title, date: shift(level.start, i * 7), cover: level.covers && word ? `${level.covers}/${word.toLowerCase()}.jpg` : undefined }));
+export const sightBooks = level => level.books.map(([word, title, pic], i) => ({ n: i + 1, no: (level.first ?? 1) + i, word, title, date: shift(level.start, i * 7), cover: pic ?? (level.covers && word ? `${level.covers}/${word.toLowerCase()}.jpg` : undefined) }));
 export function sightStat(level, done) {
   const books = sightBooks(level);
   return { total: books.length, count: books.filter(b => done[sightKey(level.key, b.n)]).length };

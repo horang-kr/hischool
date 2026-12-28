@@ -56,7 +56,7 @@ export function initMath({ store, state, render, math, today, user }) {
     const d = e.target.dataset;
     if ('mkit' in d) save(p => setKit(p, d.mkit, e.target.value));
     else if ('mread' in d) save(p => toggleRead(p, Number(d.mread), today));
-    else if ('mseen' in d) save(p => toggleSeen(p, d.mseen));
+    else if ('mseen' in d) save(p => toggleSeen(p, d.mseen, today));
     else if ('mdone' in d) save(p => toggleDone(p, d.mdone, today));
   });
 

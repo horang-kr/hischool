@@ -886,7 +886,8 @@ function renderShare(s = share?.status()) {
   if (row.hidden) return;
   link.textContent = shareLabel(s);
   const lost = s.lost.map(l => `<li><b>${esc(l.title)}</b> ${esc(l.value)}${l.at ? ` <em>${localDay(new Date(l.at))}</em>` : ''}</li>`).join('');
-  row.innerHTML = `<span>${esc(shareLabel(s))}<small>두 사람의 기기에서 같은 기록을 본다. 1분마다, 그리고 앱을 열 때 맞춘다${s.folder && !s.picked ? `<br>다른 계정과 쓰려면 <a href="https://drive.google.com/drive/folders/${esc(s.folder)}" target="_blank" rel="noopener">이 폴더 ↗</a>를 그 계정에 편집자로 공유한다` : ''}</small>${lost ? `<details class="use"><summary>겹쳐서 밀린 값 ${s.lost.length}개</summary><small>둘이 같은 칸을 고쳐서 나중 것만 보인다. 밀린 값은 여기 남는다</small><ul>${lost}</ul><button type="button" data-share="clear">확인했음</button></details>` : ''}</span>${s.on ? '<button type="button" data-share="now">지금 맞추기</button><button type="button" data-share="off">끄기</button>' : `${s.canPick && !isSource ? '<button type="button" data-share="pick">공유받은 파일 고르기</button>' : ''}<button type="button" data-share="now">켜기</button>`}`;
+  const off = s.busy ? ' disabled' : '';
+  row.innerHTML = `<span role="status">${esc(shareLabel(s))}<small>두 사람의 기기에서 같은 기록을 본다. 1분마다, 그리고 앱을 열 때 맞춘다${s.folder && !s.picked ? `<br>다른 계정과 쓰려면 <a href="https://drive.google.com/drive/folders/${esc(s.folder)}" target="_blank" rel="noopener">이 폴더 ↗</a>를 그 계정에 편집자로 공유한다` : ''}</small>${lost ? `<details class="use"><summary>겹쳐서 밀린 값 ${s.lost.length}개</summary><small>둘이 같은 칸을 고쳐서 나중 것만 보인다. 밀린 값은 여기 남는다</small><ul>${lost}</ul><button type="button" data-share="clear">확인했음</button></details>` : ''}</span>${s.on ? `<button type="button" data-share="now"${off}>지금 맞추기</button><button type="button" data-share="off"${off}>끄기</button>` : `${s.canPick && !isSource ? `<button type="button" data-share="pick"${off}>공유받은 파일 고르기</button>` : ''}<button type="button" data-share="now"${off}>켜기</button>`}`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-share]');

@@ -74,6 +74,7 @@ let asking; // 백업과 함께 쓰기가 같은 순간에 불러도 창은 하�
 const askToken = () => asking ??= openToken().finally(() => { asking = null; });
 function openToken() {
   return new Promise((resolve, reject) => {
+    setTimeout(() => reject(new Error('구글 창에서 답이 없다. 다시 누른다')), 120_000); // 창이 아무 말 없이 사라져도 단추가 죽지 않게
     if (!window.google?.accounts?.oauth2) return reject(new Error('구글에 연결하지 못했다'));
     google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID, scope: SCOPE, prompt: '', login_hint: getUser()?.email,
@@ -198,7 +199,7 @@ async function openPicker(token) {
 // snapshot() = 지금 기록. apply(기록) = 저장하고 다시 그린다. blocked() = 창이 열려 있거나 글을 쓰는 중.
 // source = { make: 자료 묶음 만들기 } 또는 { keep: 받은 자료 묶음을 이 기기에 둔다 }.
 export function initShare({ snapshot, apply, blocked, source, onChange }) {
-  let busy = false, error = '', asked = false, sent = false;
+  let busy = '', error = '', asked = false, sent = false; // busy = 지금 하는 일. 처음 켤 때는 10초 넘게 걸려서 화면에 보인다
   const status = () => { const { on, at, log = {}, synced = 0, folder, picked } = shareState(); return { on, folder, picked: !!picked, canPick: !!PICKER_KEY, at, busy, error, waiting: !!on && !savedToken(), dirty: lastAt(log) > synced, lost: on ? lostList(log) : [] }; };
   const tell = () => onChange(status());
   // 이 기기에서 바뀐 것을 적는다. 인터넷이 없어도 1분마다 적어야 고친 시각이 맞다. 처음 붙는 기기는 공유 파일을 본 뒤에 적는다
@@ -236,13 +237,16 @@ export function initShare({ snapshot, apply, blocked, source, onChange }) {
   // force = 사용자가 단추를 눌렀다. 창이 열려 있어도 맞춘다.
   async function run({ ask = false, force = false } = {}) {
     if (busy || !shareState().on && !force || !force && blocked()) return;
-    busy = true;
+    const step = text => { busy = text; if (ask || force) tell(); }; // 1분마다 도는 것은 알리지 않는다
+    step(savedToken() ? '기록 맞추는 중' : '구글 창에서 허용을 기다리는 중');
     try {
       const token = savedToken() ?? (ask ? await askToken() : null); // 기다리기 전에 창을 연다
+      step('기록 맞추는 중');
       if (!shareState().dev) setShare({ dev: Math.random().toString(36).slice(2, 8).padEnd(6, '0') });
       if (shareState().log) setShare({ log: await note(false) });
       if (!token) return;
       const file = await look(token, SHARE_FILE, 'log'), fresh = file && file.md5Checksum !== shareState().md5;
+      if (!file && !source.make) throw new Error('이 계정에 공유 파일이 없다. 자료가 있는 컴퓨터에서 먼저 켜거나 공유받은 파일을 고른다'); // 빈 기기가 따로 새 파일을 만들지 않게
       const remote = fresh ? parseShare(await (await send(token, `${API}/${file.id}?alt=media`)).text()) : null;
       if (!force && blocked()) return; // 받는 사이에 쓰기 시작했다
       // 여기부터 저장까지는 네트워크를 기다리지 않는다. 그 사이에 누른 체크가 끼어들지 않는다
@@ -257,13 +261,14 @@ export function initShare({ snapshot, apply, blocked, source, onChange }) {
         if (up.folder) setShare({ folder: up.folder });
       }
       setShare({ md5, synced: lastAt(log), at: new Date().toISOString() });
+      step('책 목록과 커리큘럼 맞추는 중');
       await syncApp(token);
       error = ''; asked = false;
     } catch (err) {
       console.error(err);
       if (err.status === 401) dropToken();
       error = err.message;
-    } finally { busy = false; tell(); }
+    } finally { busy = ''; tell(); }
   }
 
   if (shareState().on) loadScript().catch(() => {}).then(() => run());
@@ -299,9 +304,9 @@ export function initShare({ snapshot, apply, blocked, source, onChange }) {
 }
 
 export function shareLabel({ on, at, busy, error, waiting, dirty }) {
-  if (busy) return '함께 쓰기 맞추는 중';
+  if (busy) return `함께 쓰기: ${busy}`;
   if (error) return `함께 쓰기 안 됨: ${error}`;
   if (!on) return '함께 쓰기 꺼짐';
   const d = new Date(at), when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  return `함께 쓰기 ${when}${waiting ? ' · 누르면 다시 연결' : dirty ? ' · 보낼 기록 있음' : ''}`;
+  return `함께 쓰기 켜짐 · ${when}에 맞춤${waiting ? ' · 누르면 다시 연결' : dirty ? ' · 보낼 기록 있음' : ''}`;
 }

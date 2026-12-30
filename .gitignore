@@ -12,6 +12,7 @@
 !/auth.js
 !/drive.js
 !/share.js
+!/source.js
 !/sheet.js
 !/today.js
 !/backup.js

@@ -1,7 +1,8 @@
 // edu-view.js — 교육 화면의 HTML. 자료를 받아 문자열을 돌려준다. 상태와 저장소를 모른다.
 import { shelves, isGame, plannedCount, wbDone, solvedKey, BOOK_GROUPS, classDay, kakaoKey, eggKey, beeKey, sightKey, kakaoStat, eggStat, beeStat, sightBooks, sightStat, eggFocus, termWeeks, CLASSES, classOver, wordGroups, wordKey, wordStat, wordIndex, wordCats, WORD_LEVELS, wordLevel } from './edu.js';
-// 단어장의 주제와 뜻(data/, git 제외). 없으면 모든 단어가 기타로 나온다
-const { WORD_CATS = [], WORD_KO = {} } = await import('./data/word-categories.js').catch(() => ({}));
+// 단어장의 주제와 뜻. 없으면 모든 단어가 기타로 나온다
+import { words } from './source.js';
+const { WORD_CATS = [], WORD_KO = {} } = words;
 import { SUBJECTS } from './roadmap.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

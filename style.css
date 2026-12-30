@@ -853,7 +853,10 @@ dialog textarea { resize: vertical; }
 .drive span { flex: 1; min-width: 0; }
 .drive small { display: block; color: var(--muted); }
 .drive .use { margin-top: 6px; }
-.account button, .drive button { padding: 8px 14px; border: 1px solid var(--field); border-radius: 999px; background: var(--surface); font-size: 13px; }
+.drive ul { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+.connect { max-width: 720px; margin: 16px auto; padding: 14px 18px; border: 1px solid var(--field); border-radius: 16px; background: var(--surface); }
+.connect[hidden] { display: none; }
+.account button, .drive button, .connect button { padding: 8px 14px; border: 1px solid var(--field); border-radius: 999px; background: var(--surface); font-size: 13px; }
 
 @media screen and (max-width: 767px) {
   dialog {

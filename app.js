@@ -19,12 +19,11 @@ import { renderDaycare } from './daycare-view.js';
 import { renderKo, koSummary, koPlanBar } from './hangul-view.js';
 import { initKo } from './hangul-ui.js';
 import { todayPlan, toggleToday, renderToday, renderMore } from './today.js';
+import { data, demo, isSource, keepBundle, makeBundle } from './source.js';
 // 주소에 ?demo 가 있으면 메모리 전용 더미 저장소(store-demo.js). 호출부는 같다.
-const demo = new URLSearchParams(location.search).has('demo');
 const store = await import(demo ? './store-demo.js' : './store.js');
 const { DEFAULT_SETTINGS } = store;
-// 교육자료: 원본은 data/(git 제외), ?demo는 data-demo.js. 파일이 없거나 깨졌으면 빈 자료로 연다.
-const data = await import(demo ? './data-demo.js' : './data/index.js').catch(err => { console.error(err); return {}; });
+// 교육자료(data)는 source.js가 고른다. 없으면 빈 자료로 연다.
 const books = () => [...(data.books ?? []), ...(state.progress.added ?? [])]; // data/의 책 + 사고 싶은 책에서 옮긴 책
 const programs = data.programs ?? {};
 const bookInfo = data.bookInfo ?? {}; // 책 상세의 내용
@@ -732,6 +731,7 @@ settingsForm.addEventListener('submit', async e => {
 $('#settings-cancel').addEventListener('click', () => settingsDialog.close());
 $('#child-btn').addEventListener('click', openSettingsDialog);
 $('#user-btn').addEventListener('click', openSettingsDialog);
+$('#connect button').addEventListener('click', openSettingsDialog);
 $('#subbar').addEventListener('click', e => { if (e.target.closest('[data-settings]')) openSettingsDialog(); });
 $('#rec-open').addEventListener('click', async () => {
   if (!(await saveSettingsFromForm())) return;
@@ -872,6 +872,8 @@ async function reload() {
 }
 const share = demo || !CLIENT_ID ? null : initShare({
   snapshot, blocked: writing,
+  // 자료는 앱을 열 때 읽는다. 새로 받았으면 다시 연다(쓰는 중이면 다음에 열 때 보인다)
+  source: isSource ? { make: makeBundle } : { keep: async text => { await keepBundle(text); return () => { if (!writing() || settingsDialog.open) location.reload(); }; } },
   apply: async data => { await restore(store, data); await reload(); },
   onChange: s => renderShare(s),
 });
@@ -880,16 +882,17 @@ function renderShare(s = share?.status()) {
   const user = !demo && getUser(), link = $('#share-link'), row = $('#share-row');
   row.hidden = !user || !s;
   link.parentElement.hidden = row.hidden || !s.on && !s.error;
+  $('#connect').hidden = demo || isSource || !CLIENT_ID || !!s?.on; // 자료가 없는 기기의 첫 화면
   if (row.hidden) return;
   link.textContent = shareLabel(s);
   const lost = s.lost.map(l => `<li><b>${esc(l.title)}</b> ${esc(l.value)}${l.at ? ` <em>${localDay(new Date(l.at))}</em>` : ''}</li>`).join('');
-  row.innerHTML = `<span>${esc(shareLabel(s))}<small>같은 구글 계정으로 켠 기기끼리 앱 기록을 맞춘다. 1분마다, 그리고 앱을 열 때 맞춘다</small>${lost ? `<details class="use"><summary>겹쳐서 밀린 값 ${s.lost.length}개</summary><small>둘이 같은 칸을 고쳐서 나중 것만 보인다. 밀린 값은 여기 남는다</small><ul>${lost}</ul><button type="button" data-share="clear">확인했음</button></details>` : ''}</span>${s.on ? '<button type="button" data-share="now">지금 맞추기</button><button type="button" data-share="off">끄기</button>' : '<button type="button" data-share="now">켜기</button>'}`;
+  row.innerHTML = `<span>${esc(shareLabel(s))}<small>두 사람의 기기에서 같은 기록을 본다. 1분마다, 그리고 앱을 열 때 맞춘다${s.folder && !s.picked ? `<br>다른 계정과 쓰려면 <a href="https://drive.google.com/drive/folders/${esc(s.folder)}" target="_blank" rel="noopener">이 폴더 ↗</a>를 그 계정에 편집자로 공유한다` : ''}</small>${lost ? `<details class="use"><summary>겹쳐서 밀린 값 ${s.lost.length}개</summary><small>둘이 같은 칸을 고쳐서 나중 것만 보인다. 밀린 값은 여기 남는다</small><ul>${lost}</ul><button type="button" data-share="clear">확인했음</button></details>` : ''}</span>${s.on ? '<button type="button" data-share="now">지금 맞추기</button><button type="button" data-share="off">끄기</button>' : `${s.canPick && !isSource ? '<button type="button" data-share="pick">공유받은 파일 고르기</button>' : ''}<button type="button" data-share="now">켜기</button>`}`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-share]');
   if (!b || !share) return;
   e.preventDefault();
-  if (b.dataset.share === 'off') share.off(); else if (b.dataset.share === 'clear') share.clearLost(); else share.sync();
+  if (b.dataset.share === 'off') share.off(); else if (b.dataset.share === 'clear') share.clearLost(); else if (b.dataset.share === 'pick') share.pick(); else share.sync();
 });
 
 // ---- JSON 불러오기 ---- 지금 기록을 파일의 내용으로 모두 바꾼다. 실패하면 바꾸기 전으로 되돌린다.

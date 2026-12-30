@@ -95,7 +95,7 @@ export function record(log, data, dev, now, { join = false, synced = Infinity } 
   const at = join ? 1 : Math.max(now, lastAt(log) + 1), before = key => { const e = log[key]; return !e ? 0 : e[0] > synced ? e[3] : e[0]; };
   const last = new Map(); // 기록마다 공유 파일에서 본 가장 늦은 시각
   for (const [key, e] of Object.entries(log)) { const m = markOf(JSON.parse(key)); if (m && e[0] <= synced) last.set(m, Math.max(last.get(m) ?? 0, e[0])); }
-  for (const [key, v] of cur) if (!same(JSON.parse(key), v, was.get(key))) out[key] = [at, dev, v, before(key)];
+  for (const [key, v] of cur) if (!lost.has(JSON.parse(key)[0]) && !same(JSON.parse(key), v, was.get(key))) out[key] = [at, dev, v, before(key)];
   for (const key of was.keys()) {
     const path = JSON.parse(key), mark = markOf(path);
     if (cur.has(key) || lost.has(path[0])) continue;

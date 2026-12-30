@@ -2,7 +2,8 @@
 // 화면을 잠그지 않는다: 자료가 이 기기에만 있어 막을 것이 없다. 드라이브 백업(drive.js)이 같은 CLIENT_ID를 쓴다.
 
 // 구글 웹 클라이언트 ID(….apps.googleusercontent.com)는 data/config.js에 둔다(git 제외). 없으면 로그인 단추가 안 나온다.
-export const { CLIENT_ID = '' } = await import('./data/config.js').catch(() => ({}));
+// PICKER_KEY = 다른 계정이 공유받은 파일을 고르는 창(Google Picker)의 API 키. 없으면 그 단추가 안 나온다.
+export const { CLIENT_ID = '', PICKER_KEY = '' } = await import('./data/config.js').catch(() => ({}));
 
 const KEY = 'hi.user';
 const SCRIPT = 'https://accounts.google.com/gsi/client';

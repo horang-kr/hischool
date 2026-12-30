@@ -1,4 +1,4 @@
-// store.js — v1: localStorage. v1.5에서 이 파일만 Supabase로 교체한다.
+// store.js — 이 기기의 저장소(localStorage). 다른 기기와 맞추는 일은 drive.js의 함께 쓰기가 한다.
 // 모든 함수는 async. 호출부는 저장소 종류를 모른다.
 
 const KEYS = { items: 'hi.items', notes: 'hi.notes', settings: 'hi.settings', progress: 'hi.progress' };

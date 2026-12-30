@@ -35,3 +35,6 @@
 !/health-ui.js
 !/health-view.js
 !/growth-standard.js
+!/data/
+/data/*
+!/data/config.js

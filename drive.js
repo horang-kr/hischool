@@ -5,6 +5,7 @@
 // 기기 이름(id)이 다르면 파일도 다르다: 다른 브라우저나 기록을 지운 브라우저가 좋은 백업을 덮지 못한다.
 import { CLIENT_ID, getUser, loadScript } from './auth.js';
 import { xlsx } from './sheet.js';
+import { build, clearLost, lastAt, lostList, merge, parseShare, record, sameData, sameLog, shareText } from './share.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -44,15 +45,15 @@ export async function upload(token, name, body, type = 'application/json', as = 
     ?? (await call(token, `${API}?fields=id`, post({ name: FOLDER, mimeType: 'application/vnd.google-apps.folder' }))).id;
   const id = await find(token, `name = '${name}' and '${folder}' in parents`)
     ?? (await call(token, `${API}?fields=id`, post({ name, parents: [folder], mimeType: as }))).id;
-  let url = `${UP}/${id}?uploadType=media&fields=id,size`, method = 'PATCH';
+  let url = `${UP}/${id}?uploadType=media&fields=id,size,md5Checksum`, method = 'PATCH';
   if (size > 5e6) {
-    const res = await send(token, `${UP}/${id}?uploadType=resumable&fields=id,size`, { method, headers: { 'Content-Type': 'application/json', 'X-Upload-Content-Type': type }, body: '{}' });
+    const res = await send(token, `${UP}/${id}?uploadType=resumable&fields=id,size,md5Checksum`, { method, headers: { 'Content-Type': 'application/json', 'X-Upload-Content-Type': type }, body: '{}' });
     const to = res.headers.get('Location');
     if (to) { url = to; method = 'PUT'; } // 브라우저가 주소를 못 읽으면 한 번에 올려 본다. 덜 올라가면 아래 크기 검사가 잡는다
   }
   const done = await call(token, url, { method, headers: { 'Content-Type': type }, body });
   if (as === type && Number(done.size) !== size) throw new Error('올라간 크기가 다르다');
-  return { size, folder, id };
+  return { size, folder, id, md5: done.md5Checksum };
 }
 
 // 백업 폴더에 쌓인 파일 수와 크기. ponytail: 1000개까지만 센다(하루 두 개씩 1년 넘게). 넘으면 nextPageToken으로 이어 읽는다
@@ -65,7 +66,9 @@ export const sizeLabel = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` 
 // ---- 허용(토큰) ---- 약 1시간 간다. 새로 받을 때 구글 창이 잠깐 열려서 사용자가 누른 순간에만 부른다.
 const savedToken = () => { const t = readJson(sessionStorage, TOKEN); return t && t.until > Date.now() ? t.token : null; };
 const dropToken = () => sessionStorage.removeItem(TOKEN);
-function askToken() {
+let asking; // 백업과 함께 쓰기가 같은 순간에 불러도 창은 하나만 연다
+const askToken = () => asking ??= openToken().finally(() => { asking = null; });
+function openToken() {
   return new Promise((resolve, reject) => {
     if (!window.google?.accounts?.oauth2) return reject(new Error('구글에 연결하지 못했다'));
     google.accounts.oauth2.initTokenClient({
@@ -160,4 +163,79 @@ export function driveLabel({ on, at, busy, error, dirty }) {
   if (!on) return '드라이브 백업 꺼짐';
   const d = new Date(at), when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   return `드라이브 백업 ${when}${dirty ? ' · 새 기록 있음' : ''}`;
+}
+
+// ---- 함께 쓰기 ---- 두 기기의 기록을 드라이브의 파일 하나로 맞춘다. 합치는 규칙은 share.js.
+// 기기마다 전체 기록(log)을 갖고 있어서, 두 기기가 같은 순간에 올려 하나가 덮여도 덮인 기기가 다음에 다시 올린다.
+const SHARE = 'hi.share';
+export const SHARE_FILE = '함께 쓰는 기록 (지우지 않는다).json';
+// { on, dev: 기기 이름, log, md5: 마지막으로 본 공유 파일의 지문, synced: 그때까지의 시각, at: 맞춘 때 }
+const shareState = () => readJson(localStorage, SHARE) ?? {};
+const setShare = patch => localStorage.setItem(SHARE, JSON.stringify({ ...shareState(), ...patch }));
+
+// snapshot() = 지금 기록. apply(기록) = 저장하고 다시 그린다. blocked() = 창이 열려 있거나 글을 쓰는 중.
+export function initShare({ snapshot, apply, blocked, onChange }) {
+  let busy = false, error = '', asked = false;
+  const status = () => { const { on, at, log = {}, synced = 0 } = shareState(); return { on, at, busy, error, waiting: !!on && !savedToken(), dirty: lastAt(log) > synced, lost: on ? lostList(log) : [] }; };
+  const tell = () => onChange(status());
+  // 이 기기에서 바뀐 것을 적는다. 인터넷이 없어도 1분마다 적어야 고친 시각이 맞다. 처음 붙는 기기는 공유 파일을 본 뒤에 적는다
+  async function note(join) {
+    const { log = {}, dev, synced = 0 } = shareState();
+    return record(log, await snapshot(), dev, Date.now(), { join, synced });
+  }
+
+  // force = 사용자가 단추를 눌렀다. 창이 열려 있어도 맞춘다.
+  async function run({ ask = false, force = false } = {}) {
+    if (busy || !shareState().on && !force || !force && blocked()) return;
+    busy = true;
+    try {
+      const token = savedToken() ?? (ask ? await askToken() : null); // 기다리기 전에 창을 연다
+      if (!shareState().dev) setShare({ dev: Math.random().toString(36).slice(2, 8).padEnd(6, '0') });
+      if (shareState().log) setShare({ log: await note(false) });
+      if (!token) return;
+      const { files } = await call(token, `${API}?${new URLSearchParams({ q: `name = '${SHARE_FILE}' and trashed = false`, fields: 'files(id,md5Checksum)', orderBy: 'createdTime' })}`);
+      const file = files[0], fresh = file && file.md5Checksum !== shareState().md5;
+      const remote = fresh ? parseShare(await (await send(token, `${API}/${file.id}?alt=media`)).text()) : null;
+      if (!force && blocked()) return; // 받는 사이에 쓰기 시작했다
+      // 여기부터 저장까지는 네트워크를 기다리지 않는다. 그 사이에 누른 체크가 끼어들지 않는다
+      const data = await snapshot(), join = !shareState().log && !!remote && Object.keys(remote).length > 0;
+      const mine = await note(join), log = remote ? merge(mine, remote) : mine, next = build(log);
+      if (!sameData(next, data)) await apply(next); // 기록을 먼저, log를 나중에: 중간에 멈춰도 받은 것을 지운 것으로 보지 않는다
+      setShare({ on: true, log });
+      let md5 = file?.md5Checksum;
+      if (!file || (remote ? !sameLog(log, remote) : lastAt(log) > (shareState().synced ?? 0))) ({ md5 } = await upload(token, SHARE_FILE, shareText(log)));
+      setShare({ md5, synced: lastAt(log), at: new Date().toISOString() });
+      error = ''; asked = false;
+    } catch (err) {
+      console.error(err);
+      if (err.status === 401) dropToken();
+      error = err.message;
+    } finally { busy = false; tell(); }
+  }
+
+  if (shareState().on) loadScript().catch(() => {}).then(() => run());
+  else tell();
+  setInterval(run, 60_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !savedToken()) asked = false; run(); });
+  // 허용(약 1시간)이 끝났으면 화면을 처음 누를 때 다시 받는다
+  document.addEventListener('click', e => {
+    if (asked || busy || !shareState().on || savedToken() || e.target.closest?.('[data-share], [data-drive]')) return;
+    asked = true;
+    run({ ask: true });
+  }, true);
+
+  return {
+    status,
+    sync: () => run({ ask: true, force: true }), // 켜기와 "지금 맞추기"
+    off() { setShare({ on: false }); error = ''; tell(); },
+    clearLost() { const { log = {}, dev } = shareState(); setShare({ log: clearLost(log, dev, Date.now()) }); tell(); run(); },
+  };
+}
+
+export function shareLabel({ on, at, busy, error, waiting, dirty }) {
+  if (busy) return '함께 쓰기 맞추는 중';
+  if (error) return `함께 쓰기 안 됨: ${error}`;
+  if (!on) return '함께 쓰기 꺼짐';
+  const d = new Date(at), when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `함께 쓰기 ${when}${waiting ? ' · 누르면 다시 연결' : dirty ? ' · 보낼 기록 있음' : ''}`;
 }

@@ -99,7 +99,7 @@ export const math = {
   goals: [['데모 영역', '데모 항목', '데모 기본 목표', '데모 심화 목표']],
   quarters: [{ n: 1, num: '데모 1분기 수와 연산', think: '데모 1분기 사고력', check: '데모 분기 점검' }],
   routine: { mon: '데모 교구 놀이', tue: '', wed: '데모 사고력 놀이', thu: '', fri: '', sat: '데모 보드게임', sun: '데모 생활 수학' },
-  series: { name: '데모 전집', brand: '데모 출판', note: '데모 구성', kit: ['데모 교구 세트: 데모 블록'], vols: [[1, '데모 첫째 권', '수 연산', '데모 숫자 0'], [2, '데모 둘째 권', '규칙·분류', '데모 규칙'], [3, '데모 셋째 권', '수 연산', '데모 더하기']], videos: { 1: ['데모 영상', 'https://example.com/v1', '데모 내용', true] } },
+  series: { name: '데모 전집', brand: '데모 출판', note: '데모 구성', kit: ['데모 교구 세트: 데모 블록'], vols: [[1, '데모 첫째 권', '수 연산', '데모 숫자 0'], [2, '데모 둘째 권', '규칙·분류', '데모 규칙'], [3, '데모 셋째 권', '수 연산', '데모 더하기']], videos: { 1: [['데모 영상', 'https://example.com/v1', '데모 내용', true]] } },
   clips: { name: '데모 영상 목록', brand: '데모판', note: '데모 안내', levels: [{ n: 1, sub: '데모 5까지', list: [['데모 하나', 'Demo One', 'demo0000001', '데모 1 알기'], ['데모 둘', 'Demo Two', 'demo0000002', '데모 2 알기']] }, { n: 2, sub: '데모 10까지', list: [['데모 여섯', 'Demo Six', 'demo0000003', '데모 6 알기']] }] },
   books: [{ name: '데모 워크북', kind: '워크북', own: 'demo-workbook', note: '데모 메모' }],
   kit: [{ key: 'cube', name: '데모 큐브', tier: 'must', alt: '데모 대체물' }, { key: 'pattern', name: '데모 패턴 블록', tier: 'must', own: 'have', alt: '데모 색종이' }],

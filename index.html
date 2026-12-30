@@ -46,7 +46,7 @@
 
   <main id="main"></main>
 
-  <footer class="foot"><a href="#sitemap">사이트맵</a> · <a href="#" id="export-link">JSON 내보내기</a> · <a href="#" id="import-link">불러오기</a><span hidden> · <a href="#" id="drive-link" data-drive="now"></a></span><input type="file" id="import-file" accept="application/json,.json" hidden></footer>
+  <footer class="foot"><a href="#sitemap">사이트맵</a> · <a href="#" id="export-link">JSON 내보내기</a> · <a href="#" id="import-link">불러오기</a><span hidden> · <a href="#" id="drive-link" data-drive="now"></a></span><span hidden> · <a href="#" id="share-link" data-share="now"></a></span><input type="file" id="import-file" accept="application/json,.json" hidden></footer>
 
   <dialog id="item-dialog" aria-labelledby="item-dialog-title">
     <form method="dialog" id="item-form">
@@ -232,6 +232,7 @@
         <legend>구글 계정</legend>
         <div id="account-body"></div>
         <div id="drive-row" class="drive" hidden></div>
+        <div id="share-row" class="drive" hidden></div>
       </fieldset>
       <label>이름 <input name="name" autocomplete="off"></label>
       <fieldset class="seg">

@@ -6,7 +6,7 @@ import { toggleDone, setWord, planBars, programList, wordGroups, ownWish, addGam
 import { renderActivities, renderTrips, activityYear, placeOf, dayLabel } from './activity.js';
 import { renderMonth, renderWeekView, weekStart, shiftDay } from './month.js';
 import { CLIENT_ID, getUser, showLoginButton, logout } from './auth.js';
-import { initDrive, driveLabel, localDay, sizeLabel } from './drive.js';
+import { initDrive, initShare, driveLabel, shareLabel, localDay, sizeLabel } from './drive.js';
 import { recordTables } from './sheet.js';
 import { renderMath, mathSummary, mathPlanBar, mathWeekEvents } from './math-view.js';
 import { initMath } from './math-ui.js';
@@ -308,7 +308,7 @@ $('#main').addEventListener('click', e => {
 $('#main').addEventListener('change', async e => {
   const key = e.target.dataset.check;
   if (!key) return;
-  try { await store.saveProgress(toggleDone(state.progress, e.target.closest('.psec').id.slice(4), key, todayStr)); } catch (err) { console.error(err); alert('저장 실패'); }
+  try { await store.saveProgress(toggleDone(await store.getProgress(), e.target.closest('.psec').id.slice(4), key, todayStr)); } catch (err) { console.error(err); alert('저장 실패'); }
   state.progress = await store.getProgress();
   render();
 });
@@ -678,7 +678,7 @@ function openSettingsDialog() {
   syncSubjectChecks();
   syncRecButton();
   renderAccount();
-  settingsDialog.showModal();
+  if (!settingsDialog.open) settingsDialog.showModal();
 }
 
 // 구글 계정: 로그인 전에는 구글 단추, 뒤에는 이름과 로그아웃. ?demo에서는 숨긴다(실제 계정을 기억하지 않는다).
@@ -688,6 +688,7 @@ function renderAccount() {
   renderUserBtn();
   const body = $('#account-body'), user = getUser();
   renderDrive();
+  renderShare();
   if (user) drive?.prepare(); // 켜기를 누른 순간 구글 창이 바로 열리게 미리 받는다
   if (user) {
     body.innerHTML = `<div class="account"><span class="av" aria-hidden="true">${esc([...user.name][0])}</span><span class="who"><b>${esc(user.name)}</b><small>${esc(user.email)}</small></span><button type="button" data-logout>로그아웃</button></div>`;
@@ -698,7 +699,7 @@ function renderAccount() {
     showLoginButton(body, renderAccount).catch(err => { console.error(err); body.innerHTML = '<p class="empty">구글에 연결하지 못했어요. 인터넷을 확인하고 설정 창을 다시 열어 주세요.</p>'; });
   }
 }
-$('#account').addEventListener('click', e => { if (e.target.closest('[data-logout]')) { logout(); drive?.off(); renderAccount(); } });
+$('#account').addEventListener('click', e => { if (e.target.closest('[data-logout]')) { logout(); drive?.off(); share?.off(); renderAccount(); } });
 
 function readSettingsForm() {
   const f = settingsForm.elements;
@@ -840,8 +841,9 @@ $('#export-link').addEventListener('click', e => {
 });
 
 // ---- 드라이브 자동 백업 ---- ?demo에는 없다. 상태는 설정 창의 계정 아래와 맨 아래 줄에 보인다
+const snapshot = async () => ({ items: await store.listItems(), notes: await store.listNotes(), settings: await store.getSettings(), progress: await store.getProgress() });
 const drive = demo || !CLIENT_ID ? null : initDrive({
-  snapshot: async () => ({ items: await store.listItems(), notes: await store.listNotes(), settings: await store.getSettings(), progress: await store.getProgress() }),
+  snapshot,
   // 앱 기록의 표 + 자료의 표(보유자료, 구매내역 등. tools/backup-data.py가 만든 data/tables.json)
   tables: async d => [...recordTables(d, { books: data.books, programs, health: data.health }), ...await fetch('data/tables.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : [])],
   onChange: s => renderDrive(s),
@@ -861,6 +863,35 @@ document.addEventListener('click', e => {
   if (b.dataset.drive === 'off') drive.off(); else drive.backup();
 });
 
+// ---- 함께 쓰기 ---- 두 기기의 기록을 맞춘다(share.js). ?demo에는 없다
+const writing = () => !!document.querySelector('dialog[open]') || document.activeElement?.matches('textarea, select, input:not([type=checkbox], [type=radio])');
+async function reload() {
+  await load();
+  render();
+  if (settingsDialog.open) openSettingsDialog(); // 열린 설정 창의 옛 값이 나중에 저장되지 않게 다시 채운다
+}
+const share = demo || !CLIENT_ID ? null : initShare({
+  snapshot, blocked: writing,
+  apply: async data => { await restore(store, data); await reload(); },
+  onChange: s => renderShare(s),
+});
+if (!demo) window.addEventListener('storage', e => { if (['hi.items', 'hi.notes', 'hi.settings', 'hi.progress'].includes(e.key) && !writing()) reload(); }); // 다른 창이 받아 온 기록
+function renderShare(s = share?.status()) {
+  const user = !demo && getUser(), link = $('#share-link'), row = $('#share-row');
+  row.hidden = !user || !s;
+  link.parentElement.hidden = row.hidden || !s.on && !s.error;
+  if (row.hidden) return;
+  link.textContent = shareLabel(s);
+  const lost = s.lost.map(l => `<li><b>${esc(l.title)}</b> ${esc(l.value)}${l.at ? ` <em>${localDay(new Date(l.at))}</em>` : ''}</li>`).join('');
+  row.innerHTML = `<span>${esc(shareLabel(s))}<small>같은 구글 계정으로 켠 기기끼리 앱 기록을 맞춘다. 1분마다, 그리고 앱을 열 때 맞춘다</small>${lost ? `<details class="use"><summary>겹쳐서 밀린 값 ${s.lost.length}개</summary><small>둘이 같은 칸을 고쳐서 나중 것만 보인다. 밀린 값은 여기 남는다</small><ul>${lost}</ul><button type="button" data-share="clear">확인했음</button></details>` : ''}</span>${s.on ? '<button type="button" data-share="now">지금 맞추기</button><button type="button" data-share="off">끄기</button>' : '<button type="button" data-share="now">켜기</button>'}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-share]');
+  if (!b || !share) return;
+  e.preventDefault();
+  if (b.dataset.share === 'off') share.off(); else if (b.dataset.share === 'clear') share.clearLost(); else share.sync();
+});
+
 // ---- JSON 불러오기 ---- 지금 기록을 파일의 내용으로 모두 바꾼다. 실패하면 바꾸기 전으로 되돌린다.
 $('#import-link').addEventListener('click', e => { e.preventDefault(); $('#import-file').click(); });
 $('#import-file').addEventListener('change', async e => {
@@ -869,7 +900,7 @@ $('#import-file').addEventListener('change', async e => {
   if (!file) return;
   const { data, error } = parseBackup(await file.text());
   if (error) return alert(`불러오지 못했다: ${error}`);
-  if (!confirm(`${file.name}\n${backupSummary(data)}\n\n지금 기록을 이 파일의 내용으로 모두 바꾼다. 파일에 없는 기록은 지워진다. 계속할까?`)) return;
+  if (!confirm(`${file.name}\n${backupSummary(data)}\n\n지금 기록을 이 파일의 내용으로 모두 바꾼다. 파일에 없는 기록은 지워진다.${share?.status().on ? ' 함께 쓰는 기기의 기록도 바뀐다.' : ''} 계속할까?`)) return;
   const before = { items: state.items, notes: state.notes, settings: state.settings, progress: state.progress };
   try { await restore(store, data); }
   catch (err) {

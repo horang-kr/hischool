@@ -1202,14 +1202,18 @@ body[data-view="math"] dd ul { margin: 0; padding-left: 18px; }
 /* 전집 화면(#math/books)의 권 카드와, 한 화면의 이 달 권 이름표 */
 .mbk .mdt { font-size: 15px; }
 .mbk .cv { width: 88px; height: 100px; } /* 수학특공대 표지 */
-.mclip .cv { width: 144px; height: 81px; } /* 영상 그림 16:9 */
+.mclip .cv { width: 144px; max-width: 100%; height: auto; aspect-ratio: 16 / 9; } /* 영상 그림 16:9 */
+@media print, (min-width: 768px) { .unit.mclip { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.mthumb { position: relative; width: 144px; max-width: 100%; }
+.mthumb a, .mthumb img { display: block; }
+.mthumb > span { position: absolute; right: 5px; bottom: 5px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .78); color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; } /* 길이 */
 .mclip .mdt a { color: inherit; text-decoration: none; }
 .mclip .mdt a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mbk .gh .chip { margin-left: 8px; vertical-align: 2px; }
 .mweek h2 .chip.pg, .mbk .gh .chip.pg { background: var(--accent); color: #fff; } /* 지금 */
 .msong { font-size: 13px; color: var(--muted); }
-.mwk .dc dd a, .msong a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; } /* 카드 안의 링크는 본문 색 */
-.mwk .dc dd a:hover, .msong a:hover { text-decoration-color: currentColor; }
+.mwk .dc dd a, .msong a, .mvtag a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; } /* 카드 안의 링크는 본문 색 */
+.mwk .dc dd a:hover, .msong a:hover, .mvtag a:hover { text-decoration-color: currentColor; }
 .mvlink { font-size: 13px; font-weight: 700; color: var(--c-fg); }
 .mvtag { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .mvt { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
